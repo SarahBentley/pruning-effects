@@ -1,0 +1,48 @@
+{
+ "method": "channel_magnitude",
+ "nominal_sparsity": 0.75,
+ "seed": 0,
+ "block_weights_removed": 0.5,
+ "attn_weights_removed": 0.0,
+ "mlp_weights_removed": 0.75,
+ "block_weights_original": 1474560000,
+ "block_weights_remaining": 737280000,
+ "run_name": "channel_magnitude_s75_seed0",
+ "prune_seconds": 0.10140514373779297,
+ "untrained": false,
+ "args": {
+  "data": "random-walks",
+  "method": "channel_magnitude",
+  "sparsity": 0.75,
+  "seed": 0,
+  "eval_seed": 0,
+  "use_untrained_model": false,
+  "metrics": [
+   "next_token",
+   "traversal",
+   "compression",
+   "distinction",
+   "detour"
+  ],
+  "compression_trials": 1000,
+  "compression_suffix_samples": 30,
+  "distinction_trials": 1000,
+  "distinction_suffix_samples": 30,
+  "max_suffix_length": 5,
+  "epsilon": 0.01,
+  "detour_trials": 100,
+  "detour_probs": [
+   0.01,
+   0.1,
+   0.5,
+   0.75
+  ],
+  "detour_types": [
+   "random_valid",
+   "least_likely"
+  ],
+  "run_name": "channel_magnitude_s75_seed0",
+  "out_dir": "results"
+ },
+ "gpu": "NVIDIA L40S"
+}
