@@ -1,85 +1,114 @@
-# Effects of Pruning on Model Representations
+# Pruning × World-Model Metrics (branch: `sarah-world-models`)
 
-## Introduction
+This branch is **part 1** of our project *Effects of Pruning on Model Representations* (the full
+proposal is the README on [`main`](../../tree/main)). It asks:
 
-Our project starts with a curiosity.
+> Does pruning preserve, damage, or improve the world model implicit in a transformer, as measured by
+> the **compression** and **distinction** metrics of Vafa et al. (2024)?
 
-On the one hand, we've seen throughout this course that pruning larger models can retain the majority of task performance (measured in terms of prediction accuracy) while significantly reducing parameter count. In fact, sparsity in model weights is widely hypothesized to help with generalization (LeCun et al., 1989; Geman et al., 1992).
+We take the paper's 1.5B-parameter GPT-2 trained on **random walks** through Manhattan's street graph,
+prune it with six methods at four sparsity levels, and measure each pruned model on next-token
+validity, valid traversals, compression, distinction, and robustness to detours.
 
-However, it is not clear how pruning affects other metrics for model performance, such as the quality of its representation. The rich literature spurred by the Platonic Representation Hypothesis (Huh et al., 2024) has, in contrast, suggested that scaling *up* a model's parameters or training data helps it converge to a "universal" representation. Furthermore, it has also been found that task-specific predictive accuracy can be misleading: high predictive accuracy can mask brittle representations, which can lead to poor predictive accuracy on related tasks (Vafa et al., 2024; Vafa et al., 2025).
+The experiment design, the decisions behind it, the pilot results, and (once the sweep finishes) the
+results are in **[EXPERIMENTS.md](EXPERIMENTS.md)**.
 
-Our project attempts to begin resolving these curiosities by studying the effects of pruning on model representations. In particular, our research question asks whether we can get the best of both worlds: **Can pruning preserve, or even improve, the representational quality of large models while maintaining their predictive accuracy?**
+## What's in this branch
 
-To answer this question, we evaluate the effects of pruning methods, including ones we've studied in the course, on metrics for model representation, as established in the world models (Vafa et al., 2024; Vafa et al., 2025) and Platonic Representation Hypothesis (Huh et al., 2024) literature.
+| Path | What it is |
+|---|---|
+| [`EXPERIMENTS.md`](EXPERIMENTS.md) | Experiment design, pilot results, results |
+| [`pruning.py`](pruning.py) | The six pruning methods, adapted from our lab 2 notebook to GPT-2 |
+| [`metrics.py`](metrics.py) | The paper's metric scripts as functions (logic unchanged), so one pruned model is scored on all of them |
+| [`run_experiment.py`](run_experiment.py) | Entry point: load → prune → run metrics → save JSONs |
+| [`scripts/`](scripts/) | Slurm jobs, the 34-run grid (`conditions.txt`), aggregation, plotting, pruning unit tests |
+| `results/` | One folder of JSONs per run, `summary.csv`, and `figures/` |
+| [`lab2_pruning (1).ipynb`](lab2_pruning%20(1).ipynb) | The course lab the pruning methods come from (Gemma-3-270M) |
+| [`world_models.md`](world_models.md) | The original README of the paper's code, which everything else here builds on |
+| `*_test.py`, `model.py`, `utils.py`, `mapping/`, `othello_world/`, … | The paper's code ([keyonvafa/world-model-evaluation](https://github.com/keyonvafa/world-model-evaluation)). `utils.load_model` now uses the weights-only checkpoint when it exists |
 
-## Proposed Methodology
+## Pruning methods
 
-We will evaluate the effects of four different pruning methods on three metrics for model representation quality. Then, we will run ablation studies to better understand our results.
+All one-shot, with no fine-tuning afterwards. Sparsity levels: 25, 50, 75, 90%.
 
-### Pruning Methods
+| Method | Prunes | Score |
+|---|---|---|
+| `random` (3 seeds) | all block linear layers | random |
+| `magnitude` | all block linear layers | \|W\| |
+| `wanda_matrix` | all block linear layers, one cut per matrix (notebook variant) | \|W\| · ‖X‖ |
+| `wanda_output` | all block linear layers, one cut per output neuron (paper variant) | \|W\| · ‖X‖ |
+| `channel_magnitude` | whole MLP neurons | ‖outgoing weights‖ |
+| `channel_wanda` | whole MLP neurons | ‖activation‖ · ‖outgoing weights‖ |
 
-For each model, we will explore the following pruning approaches covered in class: random pruning (Liu et al., 2022), fine-grained pruning (Han et al., 2015), WANDA pruning (Sun et al., 2024), and channel pruning (He et al., 2017). If time permits, we will also explore extensions such as pruning with fine-tuning (Han et al., 2015; Frankle & Carlin, 2018) and representation-aware pruning methods (Pons et al., 2024). For each pruning method, we will evaluate the following sparsity levels: 0%, 25%, 50%, 75%, and 90%.
+"All block linear layers" (attention Q/K/V/out and both MLP layers) is standard practice for LLM
+pruning. Channel pruning only removes MLP neurons, so plots use *fraction of block weights removed* on
+the x-axis. See [EXPERIMENTS.md](EXPERIMENTS.md) for details.
 
-### Model Representation Metrics
+## Setup (MIT Engaging)
 
-We will use the following metrics for model representation quality, established in prior literature.
+```bash
+# Python 3.11 (the pinned torch 2.3 / numpy 1.26 don't support the miniforge default, 3.14)
+module load miniforge
+mamba create -y -n wm311 python=3.11
+~/.conda/envs/wm311/bin/python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt gdown
+```
 
-#### World Model Quality Metrics: Compression and Distinction
+**Data and checkpoint (random-walks only, about 33 GB):**
 
-One way to assess a model's representation is to ask whether it has recovered the correct **world model**: a representation of the true, underlying process generating its training data. If so, one can conclude that its performance will generalize across any data coming from the same underlying world.
+```bash
+mkdir -p data/random-walks ckpts/random-walks
+python - <<'EOF'
+import gdown
+files = {
+ 'data/random-walks/all_nodes.pkl': '1c1Ei9VFYGlJt4v0SZ0495EuvzdigNDvz',
+ 'data/random-walks/all_pairs.pkl': '1Eyq3_s4V0HzHSgCB52WqR0vc7PmJ1RUp',
+ 'data/random-walks/heldout_sequences.txt': '19ehdLHSLvtSiw2ZgnMB6CeQkTEAc_ZSB',
+ 'data/random-walks/node_and_direction_to_neighbor.pkl': '1yUuc_RFKAQpVVny2oGKvU3eMqPAZ8fpr',
+ 'data/random-walks/node_and_neighbor_to_direction.pkl': '1LX3tt-m339KX-bnKRCgc2HDA8ENmcP4h',
+ 'data/random-walks/shortest_paths.pkl': '1k0PiYf-W2Dx87rmSJdiC2ZEc0Ew_31GO',
+ 'data/random-walks/tokenizer.pt': '1i1wY5VJ2tMnslLL7QfwvdSAqU31kt6Yh',
+ 'data/random-walks/valid_turns.pkl': '1ViB6H0YtuicVFOLN3MSkqcnkMPWq6JXX',
+ 'data/random-walks/train_sequences.txt': '1uybMXRRynvzm-B1hoveEWHGEs2rrMRIV',   # 14.5 GB, used only for Wanda calibration
+ 'ckpts/random-walks/model.ckpt': '1RkR6PbUGW5aSheJpKFzk-kEdVa6O9P9X',          # 17.8 GB (includes optimizer state)
+}
+for out, fid in files.items():
+    gdown.download(id=fid, output=out, resume=True)
+EOF
 
-Vafa et al. (2024) establish two metrics for measuring whether a generative model has captured the true world model. They do so by considering instances where the underlying world can be formalized as a deterministic finite automaton (DFA). In this setting, a generative model has learned the correct world model if and only if it respects properties of the underlying DFA.
+# One-time: save the weights alone (6 GB). Jobs then load faster and need less memory.
+sbatch scripts/strip_ckpt.sbatch
+```
 
-The first metric is *sequence compression*, which measures how often two partial sequences that lead to the same state in the underlying world model are allowed the same continuations by the generative model. The second metric is *sequence distinction*, which measures how often two partial sequences that lead to different states in the underlying world model are allowed distinct continuations by the generative model.
+`data/` and `ckpts/` are git-ignored.
 
-These metrics are distinct from predictive accuracy. The authors demonstrate, both theoretically and empirically, that a model can simultaneously predict a valid next token 99% of the time and have poor compression and distinction. The world model metrics provide a new dimension, distinct from next-token accuracy and perplexity, upon which we can evaluate the effects of pruning.
+## Running
 
-In accordance with Vafa et al. (2024), we will train a 1.5B parameter transformer in a toy setting: recovering the map of Manhattan -- the world model -- by training on turn-by-turn sequences of taxi rides through the city. We will measure compression and distinction before and after applying each pruning method to evaluate how pruning affects world model quality.
+Every job runs on a GPU node through Slurm. Don't run models on the login node.
 
-#### World Model Quality Metrics: Inductive Bias Probes
+```bash
+# Unit tests for the pruning code (tiny model, CPU, a few seconds)
+python scripts/test_pruning.py
 
-Another way to measure world model quality is through an inductive bias probe, as established by Vafa et al. (2025). The insight behind this metric is that a model's implicit world model is revealed by how it extrapolates from small amounts of data: if a model has learned a world model, it should have an inductive bias toward functions of that world model's state. For example, if a model pretrained on orbital trajectories has recovered Newtonian mechanics, fine-tuning it on a few examples should let it predict force vectors throughout new trajectories.
+# One condition (on a GPU node)
+python run_experiment.py --method wanda_output --sparsity 0.5
 
-Unlike compression and distinction metrics, which assess a model's representation via its next-token prediction behavior, the inductive bias probe may reveal that a model that has perfect (i.e., 100%) next-token accuracy is able to do so without relying on the parsimonious state space that generates the task dataset.
+# Full grid: 34 runs, ~70 L40S-minutes each. The per-user GPU caps are 2 on mit_normal_gpu and 4 on
+# mit_preemptable, so the grid is split across both partitions.
+sbatch --array=1-12%2 scripts/sweep.sbatch
+sbatch -p mit_preemptable --requeue --open-mode=append --time=08:00:00 --array=13-34%4 scripts/sweep.sbatch
 
-The inductive bias probe tests whether a model has learned a world model by giving it many small synthetic datasets whose outputs are arbitrary functions of the world model's state, then checking whether its predictions on new inputs follow the state structure. When outputs are discrete, the probe includes two metrics. R-IB (respecting state) is the rate at which inputs in the same state receive matching predictions across datasets. D-IB (distinguishing state) is the rate at which inputs in different states receive different predictions. A model that predicts the same output for everything scores high on R-IB but low on D-IB.
+# After the sweep: results/summary.csv and results/figures/
+python scripts/aggregate.py
+python scripts/plot_results.py
+```
 
-We will evaluate the effects of pruning on world model quality using inductive bias probes on five classes of models (RNN, LSTM, Transformer, Mamba, and Mamba-2) trained on lattice (Liu et al., 2023) and Othello (Li et al., 2024) tasks.
+Each metric is saved as soon as it finishes, and finished metrics are skipped when a run restarts, so
+a failed, timed-out or preempted task can just be resubmitted.
 
-#### Platonic Representation Metrics
+## Reference
 
-Complementary to measuring world model quality, we will also assess whether pruning preserves the *universality* of the learned representations. This is motivated by the Platonic Representation Hypothesis (Huh et al., 2024), which proposes that models trained on different modalities (e.g. text vs image) converge towards a shared representation. This phenomena might suggest that the models are learning some "true" universal structure that exists in the world.
-
-In our setting, we ask whether pruning preserves this representational similarity or destroys it. We will measure representational similarity using the mutual nearest-neighbors metric from Huh et al. (2024). For robustness, we will also compute Centered Kernel Alignment (CKA). We will evaluate these metrics on the same Wikipedia image-caption pairs as in the original paper.
-
-For our experiments, we will use the Qwen3 and DINOv3 model families. We choose these models since they are modern analogues of the ones used in the original paper. If time permits, we will also explore the JEPA models from Balestriero et al. (2026).
-
-As an additional extension, we can also evaluate representational similarity via a functional test: can we swap one model's learned representation for another's and maintain accuracy? Using the model stitching approach from Bansal et al. (2021), we can swap representations from pruned and unpruned models and evaluate resulting stitched model on a downstream classification task. As a hypothesis, we may expect that pruning destroys geometric representational similarity (nearest neighbors metric), but may preserve some functional interchangeability. We will investigate this extension if time permits.
-
-## Plan of Execution
-
-We organize the project into three complementary branches of investigation: (1) compression and distinction, (2) inductive bias probe, (3) representational similarity.
-
-The first two evaluate the effect of pruning on how the model recovers underlying world structure. The third measures how pruning affects whether this learned representation is shared across different models spanning different modalities. Together, we hope to investigate how pruning affects model representations. Does it destroy meaningful or shared structure? Or is this preserved?
-
-For each branch, we will use the same set of pruning methods (detailed above) and evaluate the respective representational metric before and after pruning.
-
-**Roles:** Sarah will implement and measure the compression and distinction world model metrics. Peter will implement and measure the inductive bias probe world model metric. Rachel will implement and measure the representational similarity metric. All three will participate in the write-up.
-
-## References
-
-- Balestriero et al. (2026). Proving and Improving the Platonic Representation Hypothesis.
-- Bansal et al. (2021). Revisiting Model Stitching to Compare Neural Representations.
-- Frankle & Carlin (2018). The Lottery Ticket Hypothesis: Finding Sparse, Trainable Neural Networks.
-- Geman et al. (1992). Neural Networks and the Bias/Variance Dilemma.
-- Han et al. (2015). Learning Both Weights and Connections for Efficient Neural Networks.
-- He et al. (2017). Channel Pruning for Accelerating Very Deep Neural Networks.
-- Huh et al. (2024). The Platonic Representation Hypothesis.
-- LeCun et al. (1989). Optimal Brain Damage.
-- Li et al. (2024). Emergent World Representations.
-- Liu et al. (2022). The Unreasonable Effectiveness of Random Pruning.
-- Liu et al. (2023). Transformers Learn Shortcuts to Automata.
-- Pons et al. (2024). Effective Layer Pruning.
-- Sun et al. (2024). A Simple and Effective Pruning Approach for Large Language Models (Wanda).
-- Vafa et al. (2024). Evaluating the World Model Implicit in a Generative Model.
-- Vafa et al. (2025). Has the AI Model Learned a World Model?
+Built on the code for Vafa, Chen, Rambachan, Kleinberg & Mullainathan, *Evaluating the World Model
+Implicit in a Generative Model*, NeurIPS 2024 ([arXiv:2406.03689](https://arxiv.org/abs/2406.03689)).
+Their original README is preserved in [world_models.md](world_models.md).
