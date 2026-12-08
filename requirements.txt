@@ -1,0 +1,8 @@
+torch>=2.4
+torchvision
+transformers>=4.56   # DINOv3 support
+datasets
+accelerate
+pillow
+pandas
+tqdm

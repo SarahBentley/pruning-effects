@@ -1,0 +1,5 @@
+model,method,sparsity,seed,achieved_sparsity,imagenet_knn_top1,k,temperature,n_bank,n_query
+dinov3-vitl16,ch-wanda-in,0.25,0,0.16666666666666666,0.6388,20,0.07,52296,10000
+dinov3-vitl16,ch-wanda-in,0.5,0,0.3333333333333333,0.1451,20,0.07,52296,10000
+dinov3-vitl16,ch-wanda-in,0.75,0,0.5,0.067,20,0.07,52296,10000
+dinov3-vitl16,ch-wanda-in,0.9,0,0.5999348958333334,0.0404,20,0.07,52296,10000
