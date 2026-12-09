@@ -96,6 +96,11 @@ nonfinite = (~torch.isfinite(feats)).float().mean().item()
 if nonfinite > 0:
     print(f"WARNING: {nonfinite:.2%} of feature values are NaN/inf")
 
+if modality == "vision" and dtype == torch.bfloat16:
+    # ViT features are CLS tokens of a bf16 model, upcast: storing them as bf16 is exact and halves the file.
+    # (LLM features are fp32 means over tokens: they carry real extra precision, so they stay fp32.)
+    feats = feats.to(torch.bfloat16)
+
 out = {
     **perf,
     "feats": feats,
@@ -107,5 +112,7 @@ out = {
     "revision": args.revision, "n": args.n, "eval_set": args.eval_set,
 }
 os.makedirs(os.path.dirname(path), exist_ok=True)
-torch.save(out, path)
+tmp = path + ".tmp"  # write then rename: a killed job or full disk never leaves a partial file at `path`
+torch.save(out, tmp)
+os.replace(tmp, path)
 print(f"saved {tuple(out['feats'].shape)} -> {path}" + (f"  lm_loss={out['lm_loss']:.3f}" if losses else ""))

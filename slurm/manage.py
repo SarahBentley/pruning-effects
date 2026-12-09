@@ -49,6 +49,24 @@ def groups(model):
     }
 
 
+SCRATCH_MAX_PCT = 92  # features live on scratch (features* -> ~/orcd/scratch/pruning-effects)
+
+
+def scratch_pct():
+    """SCRATCH % used from the cached quota report (refreshes ~every 30 min), or None."""
+    try:
+        for line in open(os.path.expanduser("~/orcd/.quota")):
+            if line.startswith(" SCRATCH") or line.startswith("SCRATCH"):
+                return float(line.split("|")[3])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def feature_ok(path):
+    """Exists and isn't an empty/truncated write (e.g. from a full disk)."""
+    return os.path.exists(path) and os.path.getsize(path) > 1_000_000
+
+
 def featdir(es):
     return {"0": "features", "coco5k": "features_coco5k"}.get(es, f"features_set{es}")
 
@@ -69,7 +87,7 @@ def units():
         for es in sets:
             for m in models:
                 for g, (methods, cfgs) in groups(m).items():
-                    miss = [c for c in cfgs if not os.path.exists(
+                    miss = [c for c in cfgs if not feature_ok(
                         f"{featdir(es)}/{m}/{c[0]}_s{c[1]:.2f}_seed{c[2]}.pt")]
                     out.append(dict(name=f"rr-s{es}-ext-{m}-{g}", tier=tier, kind="ext", model=m, es=es,
                                     methods=methods, group=g, missing=miss))
@@ -109,6 +127,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
+    if os.path.exists("logs/PAUSE"):
+        print("PAUSED (logs/PAUSE exists): reporting only, submitting nothing")
+        a.dry = True
+    used = scratch_pct()
+    if used is not None and used > SCRATCH_MAX_PCT:
+        print(f"PAUSED: scratch {used:.1f}% used (> {SCRATCH_MAX_PCT}%), per ~/orcd/.quota: free space or move to pool")
+        a.dry = True
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     q = squeue()
     inq = {j["name"] for j in q}
