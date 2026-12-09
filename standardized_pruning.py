@@ -15,7 +15,6 @@ Methods
         random       U(0,1) scores, whole matrix
         magnitude    |W|, whole matrix
         wanda        |W| * ||X||, per output row (Sun et al. 2024)
-        wanda-matrix |W| * ||X||, whole matrix (optional extra)
     structured, MLP hidden channels (every MLP loses round(c * d_ff) channels):
         ch-random    U(0,1)
         ch-magnitude L2 norm of the channel's outgoing weights
@@ -35,10 +34,13 @@ from typing import Callable, Iterable
 import torch
 import torch.nn as nn
 
-UNSTRUCTURED_METHODS = ("random", "magnitude", "wanda", "wanda-matrix")
+# Shared evaluation grid (pruning_spec.md). 0.0 is the dense model.
+SPARSITIES = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.50, 0.75, 0.90)
+
+UNSTRUCTURED_METHODS = ("random", "magnitude", "wanda")
 CHANNEL_METHODS = ("ch-random", "ch-magnitude", "ch-wanda")
 METHODS = ("none",) + UNSTRUCTURED_METHODS + CHANNEL_METHODS
-NEEDS_NORMS = {"wanda", "wanda-matrix", "ch-wanda"}
+NEEDS_NORMS = {"wanda", "ch-wanda"}
 
 # Fused projections split into equal Q, K, V thirds along the output dimension.
 FUSED_QKV = {"c_attn", "qkv", "W_pack"}

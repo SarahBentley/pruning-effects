@@ -6,7 +6,10 @@ everything here; `test_standardized_pruning.py` checks it.
 ## Shared condition
 
 One-shot pruning: a mask is computed once from the dense model and multiplied into the weights.
-There is no fine-tuning and no weight reconstruction. Sparsities: **0.25, 0.5, 0.75, 0.9**.
+There is no fine-tuning and no weight reconstruction.
+
+Evaluated sparsities: **0%, 5%, 10%, 15%, 20%, 25%, 50%, 75% and 90%** (`sp.SPARSITIES`).
+0% is the dense model. The 5–20% steps cover the low-sparsity range in more detail.
 Sparsity **1.0** gives the "everything pruned" baselines. Runs with retraining are allowed as extras,
 but the one-shot condition is the one every analysis is compared on.
 
@@ -22,7 +25,7 @@ but the one-shot condition is the one every analysis is compared on.
 | Ties | Stable `argsort`: equal scores are broken by index. |
 | Random | One CPU `torch.Generator(seed)`, consumed in a fixed order (blocks, then modules in each block). Masks do not depend on the device. Seeds 0, 1, 2. |
 | Calibration | 128 in-distribution samples. The source depends on the task (e.g. WIT/C4/ImageNet, or the training sequences). Padded positions are excluded. |
-| Input norms | ‖X_j‖₂ = sqrt(max(Σ x_j², 1e-12)) over all calibration tokens, accumulated in fp64. Computed in **one pass through the dense model** for all layers at once, and shared by `wanda`, `wanda-matrix` and `ch-wanda`. |
+| Input norms | ‖X_j‖₂ = sqrt(max(Σ x_j², 1e-12)) over all calibration tokens, accumulated in fp64. Computed in **one pass through the dense model** for all layers at once, and shared by `wanda` and `ch-wanda`. |
 
 ## Unstructured methods
 
@@ -31,7 +34,6 @@ but the one-shot condition is the one every analysis is compared on.
 | `random` | U(0, 1) | whole matrix | round(s · d_out · d_in) |
 | `magnitude` | \|W_ij\| | whole matrix | round(s · d_out · d_in) |
 | `wanda` | \|W_ij\| · ‖X_j‖₂ | each output row | round(s · d_in) |
-| `wanda-matrix` (optional) | \|W_ij\| · ‖X_j‖₂ | whole matrix | round(s · d_out · d_in) |
 
 `random` is from Liu et al. 2022, `magnitude` from Han et al. 2015 and `wanda` from Sun et al. 2024.
 
@@ -112,7 +114,7 @@ library refuses recurrent models (LSTM/RNN/GRU) and fused layouts it cannot spli
 | `round()` count | `int()` → `round()` | ✓ | ✓ |
 | Stable ties | switch | switch | ✓ |
 | CPU random generator | ✓ | move generator to CPU | ✓ |
-| `wanda` per output row | ✓ | rename `wanda_output` | ✓ |
+| `wanda` per output row only | ✓ | rename `wanda_output`; drop `wanda_matrix` | ✓ |
 | Dense one-pass norms | ✓ | ✓ | change (one-shot and retrained) |
 | Channel removal by zeroing | ✓ | slice → zero | ✓ |
 | `ch-magnitude` = outgoing L2 | change | ✓ (rename) | ✓ (rename) |
@@ -120,6 +122,8 @@ library refuses recurrent models (LSTM/RNN/GRU) and fused layouts it cannot spli
 | `ch-random` | ✓ | add | add |
 
 **Runs to redo:**
+- Everyone: add 5%, 10%, 15% and 20% for every method, unstructured and channel. None of the
+  branches ran these yet.
 - Rachel: `ch-magnitude` and `ch-wanda`. The rounding change moves at most one weight per row.
 - Sarah: none for the shared methods. Add `ch-random`. Random masks will change because the
   generator moves to the CPU.
@@ -136,7 +140,7 @@ don't say how large the differences would be in trained models.
   25–75%. At 90%, about 0.05–3% of decisions differ, from `int()` vs `round()`. `ch-magnitude`
   differs a lot (Jaccard 0.31–0.90), as expected from the definition change. `ch-wanda` differs
   a little (Jaccard 0.91–0.97, L1 vs L2).
-- **sarah-world-models** (GPT-2): `magnitude`, `wanda`, `wanda-matrix`, `ch-magnitude` and
+- **sarah-world-models** (GPT-2): `magnitude`, `wanda`, `ch-magnitude` and
   `ch-wanda` are identical. `random` differs because the random numbers are drawn in a different
   layout.
 - **peter-ib-probe** (nanoGPT): `ch-magnitude` and `ch-wanda` are identical. `magnitude` agrees on

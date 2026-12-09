@@ -16,7 +16,7 @@ import standardized_pruning as sp  # noqa: E402
 
 transformers = pytest.importorskip("transformers")
 
-SPARSITIES = [0.25, 0.5, 0.75, 0.9]
+SPARSITIES = sp.SPARSITIES
 VOCAB = 50
 
 
@@ -130,7 +130,7 @@ def test_recurrent_refused():
 # ------------------------------------------------------------------------- unstructured
 
 @pytest.mark.parametrize("arch", ARCHES)
-@pytest.mark.parametrize("method", ["random", "magnitude", "wanda", "wanda-matrix"])
+@pytest.mark.parametrize("method", ["random", "magnitude", "wanda"])
 def test_unstructured_exact_sparsity(arch, method):
     base = make(arch)
     norms = sp.input_norms(base, calib(arch))
@@ -187,7 +187,7 @@ def test_masks_nested_across_sparsities(method):
 def test_wanda_differs_from_magnitude():
     base = make("gpt2")
     norms = sp.input_norms(base, calib("gpt2"))
-    w = sp.compute_masks(base, "wanda-matrix", 0.5, norms=norms)
+    w = sp.compute_masks(base, "wanda", 0.5, norms=norms)
     m = sp.compute_masks(base, "magnitude", 0.5)
     assert any(not torch.equal(w[k], m[k]) for k in w)
 
