@@ -43,8 +43,7 @@ def prune(model, method, sparsity, calib_batches=None, seed=0):
         return
     if method in CALIBRATED:
         assert calib_batches is not None, f"{method} needs calibration data"
-    sp.prune(model, shared, sparsity, calib=calib_batches if method in CALIBRATED else None,
-             seed=seed, return_masks=False)
+    sp.prune(model, shared, sparsity, calib=calib_batches if method in CALIBRATED else None, seed=seed)
 
 
 def sparsity_report(model):

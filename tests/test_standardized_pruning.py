@@ -291,16 +291,3 @@ def test_masks_reapply_after_training_step():
     assert sp.sparsity_report(m)["block_weight_sparsity"] < 0.5
     sp.apply_masks(m, masks)
     assert sp.sparsity_report(m)["block_weight_sparsity"] == pytest.approx(0.5, abs=0.01)
-
-
-@pytest.mark.parametrize("arch", ["gpt2", "qwen3", "dinov3-gated"])
-@pytest.mark.parametrize("method", ["random", "magnitude", "wanda", "ch-random", "ch-magnitude", "ch-wanda"])
-def test_streaming_prune_matches_masks(arch, method):
-    """prune(..., return_masks=False) zeroes exactly what compute_masks says."""
-    base = make(arch)
-    norms = sp.input_norms(base, calib(arch))
-    a, b = copy.deepcopy(base), copy.deepcopy(base)
-    assert sp.prune(a, method, 0.5, norms=norms, seed=3, return_masks=False) is None
-    sp.apply_masks(b, sp.compute_masks(base, method, 0.5, norms=norms, seed=3))
-    for (n, pa), (_, pb) in zip(a.named_parameters(), b.named_parameters()):
-        assert torch.equal(pa, pb), n

@@ -256,39 +256,12 @@ def compute_masks(model: nn.Module, method: str, sparsity: float, *, calib=None,
     Returned masks cover every prunable weight matrix (by parameter name, in the parameter's
     own layout); channel methods also cover the biases of the MLP input projections.
     """
-    return _run(model, method, sparsity, calib=calib, norms=norms, seed=seed, store=True, apply=False)
-
-
-@torch.no_grad()
-def apply_masks(model: nn.Module, masks: Masks) -> None:
-    """Zero every masked-out entry in place (use after each optimizer step to stay pruned)."""
-    params = dict(model.named_parameters(remove_duplicate=False))
-    for name, keep in masks.items():
-        p = params[name]
-        p.mul_(keep.to(device=p.device, dtype=p.dtype))
-
-
-@torch.no_grad()
-def prune(model: nn.Module, method: str, sparsity: float, *, calib=None,
-          norms: dict[str, torch.Tensor] | None = None, seed: int = 0,
-          return_masks: bool = True) -> Masks | None:
-    """Prune `model` in place. Same masks as compute_masks.
-
-    return_masks=False applies each matrix's mask as soon as it is computed and keeps none of
-    them, so no full-size mask set is held in memory (use this for large models when the masks
-    are not needed afterwards, e.g. no retraining).
-    """
-    return _run(model, method, sparsity, calib=calib, norms=norms, seed=seed,
-                store=return_masks, apply=True)
-
-
-def _run(model, method, sparsity, *, calib, norms, seed, store, apply):
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; choose from {METHODS}")
     if not 0.0 <= sparsity <= 1.0:
         raise ValueError(f"sparsity must be in [0, 1], got {sparsity}")
     st = model_structure(model)
-    masks = {m.param_name: torch.ones_like(m.param, dtype=torch.bool) for m in st.matrices} if store else None
+    masks = {m.param_name: torch.ones_like(m.param, dtype=torch.bool) for m in st.matrices}
     if method == "none" or sparsity == 0:
         return masks
     if method in NEEDS_NORMS and norms is None:
@@ -311,11 +284,7 @@ def _run(model, method, sparsity, *, calib, norms, seed, store, apply):
                 keep = _keep_lowest_out_per_row(scores, n_to_prune(W.shape[1], sparsity))
             else:
                 keep = _keep_lowest_out(scores, n_to_prune(W.numel(), sparsity))
-            del scores
-            if store:
-                mat.view(masks[mat.param_name]).copy_(keep)
-            if apply:
-                W.mul_(keep.to(W.dtype))
+            mat.view(masks[mat.param_name]).copy_(keep)
         return masks
 
     # Channel methods.
@@ -333,19 +302,30 @@ def _run(model, method, sparsity, *, calib, norms, seed, store, apply):
             if method == "ch-wanda":
                 score = score * norms[out_name].to(W_out.device)
         drop = torch.argsort(score, stable=True)[: n_to_prune(n_ch, sparsity)]
-        if store:
-            _oi_view(out)(masks[pnames[id(out.weight)]])[:, drop] = False
-        if apply:
-            W_out[:, drop] = 0
+        _oi_view(out)(masks[pnames[id(out.weight)]])[:, drop] = False
         for _, lin in mlp.ins:
-            if store:
-                _oi_view(lin)(masks[pnames[id(lin.weight)]])[drop, :] = False
-                if lin.bias is not None:
-                    masks.setdefault(pnames[id(lin.bias)], torch.ones_like(lin.bias, dtype=torch.bool))[drop] = False
-            if apply:
-                _oi_view(lin)(lin.weight.data)[drop, :] = 0
-                if lin.bias is not None:
-                    lin.bias.data[drop] = 0
+            _oi_view(lin)(masks[pnames[id(lin.weight)]])[drop, :] = False
+            if lin.bias is not None:
+                bname = pnames[id(lin.bias)]
+                masks.setdefault(bname, torch.ones_like(lin.bias, dtype=torch.bool))[drop] = False
+    return masks
+
+
+@torch.no_grad()
+def apply_masks(model: nn.Module, masks: Masks) -> None:
+    """Zero every masked-out entry in place (use after each optimizer step to stay pruned)."""
+    params = dict(model.named_parameters(remove_duplicate=False))
+    for name, keep in masks.items():
+        p = params[name]
+        p.mul_(keep.to(device=p.device, dtype=p.dtype))
+
+
+@torch.no_grad()
+def prune(model: nn.Module, method: str, sparsity: float, *, calib=None,
+          norms: dict[str, torch.Tensor] | None = None, seed: int = 0) -> Masks:
+    """Prune `model` in place and return the keep-masks. See compute_masks."""
+    masks = compute_masks(model, method, sparsity, calib=calib, norms=norms, seed=seed)
+    apply_masks(model, masks)
     return masks
 
 
