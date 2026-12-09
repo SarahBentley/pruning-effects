@@ -34,12 +34,22 @@ for m, kw in [("mutual_knn", {"topk": 10}), ("cka", {})]:
         for j in range(5):
             assert abs(S[i, j].item() - METRICS[m](As[i], Bs[j], **kw)) < 1e-4, (m, i, j)
 
-# pruning hits the target sparsity
+# pruning hits the target sparsity (the shared library needs a model with an nn.ModuleList of blocks)
+class Net(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.blocks = torch.nn.ModuleList(
+            [torch.nn.Sequential(torch.nn.Linear(64, 128), torch.nn.ReLU(), torch.nn.Linear(128, 64))])
+
+    def forward(self, input):
+        return self.blocks[0](input)
+
+
 for method in ["random", "magnitude"]:
-    net = torch.nn.Sequential(torch.nn.Linear(64, 128), torch.nn.ReLU(), torch.nn.Linear(128, 64))
+    net = Net()
     prune(net, method, 0.75)
     assert abs(sparsity_report(net) - 0.75) < 1e-3
-net = torch.nn.Sequential(torch.nn.Linear(64, 128), torch.nn.ReLU(), torch.nn.Linear(128, 64))
+net = Net()
 prune(net, "wanda", 0.5, calib_batches=[{"input": torch.randn(32, 64)}])
 assert abs(sparsity_report(net) - 0.5) < 1e-3
 

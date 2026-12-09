@@ -1,5 +1,14 @@
 # Pruning methodology
 
+> **2026-12-09: switched to the shared library.** `prune.py` is now a thin wrapper around
+> `standardized_pruning.py`; the conventions are in `pruning_spec.md`, which takes precedence over
+> this file. What changed for this branch: the pruned count is `round(s·n)` instead of `⌊s·n⌋`;
+> ties are broken by a stable sort; `ch-magnitude` scores a channel by the L2 norm of its
+> **outgoing** (`down_proj`) weights only; `ch-wanda` uses the **L2** (not L1) norm of those weights;
+> the sparsity grid is 0, 5, 10, 15, 20, 25, 50, 75, 90%. Everything else below still holds.
+> All pruned configs were re-run with the new library (`slurm/rerun_standardized.sh`); earlier
+> results are in `*_legacy/`.
+
 Code: `prune.py` (masks), `calib.py` (Wanda calibration data). Invoked by `extract.py` and `eval_imagenet.py`.
 
 ## Setting

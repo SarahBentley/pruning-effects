@@ -2,7 +2,9 @@
 # ImageNet k-NN top-1 for one DINOv3 model over pruning configs, sequentially.
 #   sbatch slurm/imagenet_model.sbatch dinov3-vitb16                  # none, magnitude, wanda, random (3 seeds)
 #   sbatch slurm/imagenet_model.sbatch dinov3-vit7b16 "random"        # only the listed methods
-# Sparsity list via the SPARSITIES env var (default "0.25 0.50 0.75 0.90").
+# Sparsity list via the SPARSITIES env var (default: the shared grid in pruning_spec.md,
+#   "0.05 0.10 0.15 0.20 0.25 0.50 0.75 0.90"; the dense model is method none).
+# Seeds for random / ch-random via the SEEDS env var (default "0 1 2"), e.g. --export=ALL,SEEDS=1 for one seed per job.
 # Configs already in results/imagenet/<model>/<method>.csv are skipped: safe to resubmit.
 #SBATCH -J imnet
 #SBATCH -p mit_normal_gpu
@@ -24,11 +26,11 @@ run() { echo "=== $model $*"; python eval_imagenet.py --model "$model" "$@" || {
 for method in $methods; do
   case $method in
     none|zero|ch-zero) run --method $method; continue ;;           # 100% endpoints: one config
-    random|ch-random) seeds="0 1 2" ;;                        # stochastic: 3 seeds
+    random|ch-random) seeds=${SEEDS:-0 1 2} ;;                        # stochastic: 3 seeds
     *) seeds=0 ;;
   esac
   for seed in $seeds; do
-    for s in ${SPARSITIES:-0.25 0.50 0.75 0.90}; do run --method $method --sparsity $s --seed $seed; done
+    for s in ${SPARSITIES:-0.05 0.10 0.15 0.20 0.25 0.50 0.75 0.90}; do run --method $method --sparsity $s --seed $seed; done
   done
 done
 exit $fail
