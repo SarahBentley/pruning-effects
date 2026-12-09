@@ -51,6 +51,7 @@ class RunOptions:
     n_embd: int | None = None  # None = upstream default (768)
     n_layer: int | None = None  # None = upstream default (GPT 12, LSTM 2)
     wanda_calib: int = 128
+    deterministic: bool = False  # bit-reproducible GPU kernels (training.configure_torch)
 
     @classmethod
     def for_task(cls, task: str, **kwargs) -> "RunOptions":
@@ -67,6 +68,8 @@ def _settings(cond: Condition, opts: RunOptions) -> dict:
         "model": {"n_embd": opts.n_embd, "n_layer": opts.n_layer},
         "probe": opts.probe.to_dict(),
     }
+    if opts.deterministic:  # only recorded when on, so the study's settings files still match
+        s["deterministic"] = True
     if cond.kind in ("dense", "small"):
         s["pretrain"] = opts.pretrain.to_dict()
     if cond.kind in ("oneshot", "retrained"):
@@ -270,7 +273,7 @@ def run_condition(cond: Condition, opts: RunOptions | None = None, *, probe_data
                   do_probe: bool = True, device: str | None = None, log=print,
                   probe_variant: str = "masked") -> None:
     opts = opts or RunOptions.for_task(cond.task)
-    configure_torch()
+    configure_torch(opts.deterministic)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     cond.dir().mkdir(parents=True, exist_ok=True)
     _check_settings(cond, opts)

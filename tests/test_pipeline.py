@@ -183,3 +183,29 @@ def test_run_lists():
     main = [c for n in ("dense", "small", "oneshot", "retrained") for c in lists[n].conditions]
     assert sorted(c.id for c in main) == sorted(c.id for c in grid(5, ["gpt", "lstm"], [0, 1, 2]))
     assert lists["dense_frozen"].run_args == ("--dense-frozen",)
+
+
+@pytest.fixture
+def restore_torch_flags():
+    import torch
+
+    yield
+    torch.use_deterministic_algorithms(False)
+    for enable in (torch.backends.cuda.enable_flash_sdp, torch.backends.cuda.enable_mem_efficient_sdp,
+                   torch.backends.cuda.enable_cudnn_sdp):
+        enable(True)
+
+
+def test_deterministic_flag(data, tmp_root, restore_torch_flags):
+    """--deterministic runs end to end, is recorded in settings.json only when on, and a run
+    started without it is not continued with it."""
+    log = lambda *_: None
+    opts = dataclasses.replace(OPTS, deterministic=True)
+    dense = Condition(5, "gpt", 0, "dense")
+    run_condition(dense, opts, device="cpu", log=log)
+    assert json.loads((dense.dir() / "settings.json").read_text())["deterministic"] is True
+    pruned = Condition(5, "gpt", 0, "retrained", "wanda", 0.5)
+    run_condition(pruned, OPTS, device="cpu", log=log)
+    assert "deterministic" not in json.loads((pruned.dir() / "settings.json").read_text())
+    with pytest.raises(RuntimeError, match="other settings"):
+        run_condition(pruned, opts, device="cpu", log=log)

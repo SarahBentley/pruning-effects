@@ -93,7 +93,7 @@ def _options(args, task: str = "lattice"):
         probe = dataclasses.replace(probe, num_datasets=args.num_datasets)
     if args.dataset_size is not None:
         probe = dataclasses.replace(probe, dataset_size=args.dataset_size)
-    return dataclasses.replace(opts, recover=recover, probe=probe)
+    return dataclasses.replace(opts, recover=recover, probe=probe, deterministic=args.deterministic)
 
 
 def _log(msg: str) -> None:
@@ -184,6 +184,8 @@ def _add_run_options(p):
     p.add_argument("--dataset-size", type=int, default=None)
     p.add_argument("--release-mask", action="store_true",
                    help="probe variant that trains pruned weights too (probe_unmasked/, ib_unmasked.json)")
+    p.add_argument("--deterministic", action="store_true",
+                   help="bit-reproducible GPU kernels, ~20%% slower (the study's runs did not use it)")
     p.add_argument("--dense-frozen", action="store_true",
                    help="control: probe the unpruned counterpart, updating only the entries this condition keeps "
                         "(probe_dense_frozen/, ib_dense_frozen.json)")

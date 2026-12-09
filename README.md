@@ -154,7 +154,25 @@ which saves its whole training state every 10,000 steps and continues exactly.
 - `pruneib gen-data` rewrites the lattice data byte for byte.
 - The Othello games regenerate exactly (checked on two 10,000-game chunks).
 - `pruneib lists` writes exactly the lists that were run.
-- GPU training uses TF32, so a rerun on other hardware can differ in the last bits.
+- **GPU runs are not bit-reproducible by default, and the study's runs used the default.** Some
+  kernels (attention and embedding backward passes, cuBLAS reductions) differ slightly from run
+  to run, and training amplifies the differences. Checks on an L40S with the stored seed-0 models:
+  - Two probe runs on the same stored model agree on 95.5% of predictions, and each agrees with
+    the stored probe about as often (94%).
+  - Rerunning dense pretraining ends at different weights with the same accuracy (validation loss
+    0.9722 against 0.9720).
+  - One-shot Wanda at 75% on that rerun model reaches legal-set accuracy 0.91, against 0.82 stored.
+
+  So a rerun gives another draw of the same experiment, with differences per condition on the
+  order of the differences between seeds. The findings rest on means over 3 seeds.
+- **`--deterministic`** (any `pruneib run`; through Slurm, `slurm/submit.sh LIST -- --deterministic`)
+  makes reruns on the same hardware bit-identical, at about 20% more time. It switches on PyTorch's
+  deterministic algorithms and the plain attention kernel (`training.configure_torch`).
+  - Checked by running two short passes through pretraining, one-shot pruning, retraining and the
+    probe, for the transformer and the LSTM. All models, masks, next-token metrics and probe
+    predictions were identical.
+  - It is recorded in `settings.json`, so a condition is never continued in the other mode.
+  - The study's results were not made with it, so it does not recover their exact numbers.
 
 ## Design
 

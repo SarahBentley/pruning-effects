@@ -7,6 +7,7 @@ Optimizer settings follow upstream add_common_args: AdamW (betas 0.9, 0.95), lea
 from __future__ import annotations
 
 import dataclasses
+import os
 from dataclasses import dataclass
 
 import torch
@@ -44,9 +45,24 @@ OTHELLO_RECOVER = TrainCfg(iters=5_000, batch_size=256, eval_every=500)
 OTHELLO_CKPT_EVERY = 10_000
 
 
-def configure_torch() -> None:
+def configure_torch(deterministic: bool = False) -> None:
+    """TF32 matmuls, as in every run of the study.
+
+    By default some GPU kernels (attention and embedding backward passes, cuBLAS reductions) are
+    not bit-reproducible: rerunning the probe on the same model changes about 5% of its
+    predictions, and a rerun of pretraining ends at different weights. ``deterministic`` makes a
+    rerun on the same hardware bit-identical, about 20% slower: deterministic kernels everywhere
+    and the plain (math) attention kernel. The study's runs used the default.
+    """
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
+    if deterministic:
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # read when cuBLAS starts
+        torch.use_deterministic_algorithms(True)
+        torch.backends.cudnn.benchmark = False
+        torch.backends.cuda.enable_flash_sdp(False)
+        torch.backends.cuda.enable_mem_efficient_sdp(False)
+        torch.backends.cuda.enable_cudnn_sdp(False)
 
 
 def make_optimizer(model, cfg: TrainCfg):
