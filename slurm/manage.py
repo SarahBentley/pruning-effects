@@ -49,17 +49,22 @@ def groups(model):
     }
 
 
-SCRATCH_MAX_PCT = 92  # features live on scratch (features* -> ~/orcd/scratch/pruning-effects)
+QUOTA_MAX_PCT = 92  # stop writing features to a space above this (features* -> scratch; features_coco5k -> pool)
 
 
-def scratch_pct():
-    """SCRATCH % used from the cached quota report (refreshes ~every 30 min), or None."""
+def quota_pct(space):
+    """`space` (SCRATCH / POOL / HOME) % used from the cached quota report (refreshes ~every 30 min), or None."""
     try:
         for line in open(os.path.expanduser("~/orcd/.quota")):
-            if line.startswith(" SCRATCH") or line.startswith("SCRATCH"):
+            if line.strip().startswith(space):
                 return float(line.split("|")[3])
     except (OSError, ValueError, IndexError):
         return None
+
+
+def space_of(path):
+    real = os.path.realpath(path)
+    return "POOL" if "/orcd/pool/" in real else "SCRATCH" if "/orcd/scratch/" in real else "HOME"
 
 
 def feature_ok(path):
@@ -130,10 +135,13 @@ def main():
     if os.path.exists("logs/PAUSE"):
         print("PAUSED (logs/PAUSE exists): reporting only, submitting nothing")
         a.dry = True
-    used = scratch_pct()
-    if used is not None and used > SCRATCH_MAX_PCT:
-        print(f"PAUSED: scratch {used:.1f}% used (> {SCRATCH_MAX_PCT}%), per ~/orcd/.quota: free space or move to pool")
-        a.dry = True
+    full = set()  # spaces too full to write features to
+    for sp in ("SCRATCH", "POOL", "HOME"):
+        used = quota_pct(sp)
+        if used is not None and used > QUOTA_MAX_PCT:
+            full.add(sp)
+            print(f"WARNING: {sp} {used:.1f}% used (> {QUOTA_MAX_PCT}%, per ~/orcd/.quota): "
+                  f"no extraction into it is submitted")
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     q = squeue()
     inq = {j["name"] for j in q}
@@ -169,6 +177,8 @@ def main():
                 continue
         if len(s["jobs"]) >= MAX_TRIES:
             stuck.append(u["name"])
+            continue
+        if u["kind"] == "ext" and space_of(featdir(u["es"])) in full:
             continue
         # route
         if u["model"] in BIG:

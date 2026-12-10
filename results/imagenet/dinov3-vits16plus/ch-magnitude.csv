@@ -1,0 +1,9 @@
+model,method,sparsity,seed,achieved_sparsity,imagenet_knn_top1,k,temperature,n_bank,n_query
+dinov3-vits16plus,ch-magnitude,0.05,0,0.03759765625,0.5701,20,0.07,52296,10000
+dinov3-vits16plus,ch-magnitude,0.1,0,0.0751953125,0.329,20,0.07,52296,10000
+dinov3-vits16plus,ch-magnitude,0.15,0,0.1123046875,0.275,20,0.07,52296,10000
+dinov3-vits16plus,ch-magnitude,0.2,0,0.14990234375,0.174,20,0.07,52296,10000
+dinov3-vits16plus,ch-magnitude,0.25,0,0.1875,0.114,20,0.07,52296,10000
+dinov3-vits16plus,ch-magnitude,0.5,0,0.375,0.0201,20,0.07,52296,10000
+dinov3-vits16plus,ch-magnitude,0.75,0,0.5625,0.0089,20,0.07,52296,10000
+dinov3-vits16plus,ch-magnitude,0.9,0,0.6748046875,0.0112,20,0.07,52296,10000
