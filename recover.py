@@ -67,6 +67,8 @@ elif args.match:
     args.sparsity = (total - counts.loc[args.match, "total_params"]) / prunable
 assert args.sparsity is not None, "--sparsity or --match"
 run = args.model + ("" if args.method == "none" else f"_{args.method}_s{args.sparsity:.3f}")
+if args.lr != 1e-4:  # the first runs used 1e-4 and keep their names
+    run += f"_lr{args.lr:g}"
 os.makedirs("results/recover", exist_ok=True)
 ckpt_dir = f"checkpoints/recover/{run}"
 device = "cuda"
