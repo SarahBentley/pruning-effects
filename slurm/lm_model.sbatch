@@ -1,4 +1,5 @@
 #!/bin/bash -l
+#SBATCH --gres=gpu:1
 #SBATCH -c 8
 #SBATCH --mem=64G
 #SBATCH -o logs/%x-%j.out
