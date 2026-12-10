@@ -107,19 +107,18 @@ Eval set 0. Random-pruning values are the mean over 3 seeds. Source: `results/ph
 DINOv3 vs. dense Qwen3-14B (fixed layers, eval set 0). Each figure type comes in two files: unstructured pruning
 (`..._{llm,vit}_<metric>.png`) and MLP channel pruning (`..._{llm,vit}_channel_<metric>.png`); panels magnitude /
 out-of-sample Wanda (C4 or IN) / random. Wanda-WIT (paired) is not drawn (it is covered in its own section below) but
-stays in the tables and CSVs. CKA versions alongside (`_cka`).
+stays in the tables and CSVs. The CKA versions (`_cka`) follow the mutual k-NN ones below.
 - **Sparsity figures** (first four): alignment vs. block-weight sparsity, every config (collapsed ones included).
   One line per pruned size, connecting its configs in order of sparsity, starting from the dense model at sparsity 0.
   The collapse sparsity s½ in Tables C1–C2 is not drawn: it is the midpoint of a sigmoid fitted per size from the
   dense alignment (sparsity 0) to the collapse floor (mean random-pruning score at ≥ 75% block sparsity).
   Where s½ falls outside the sampled sparsities, the tables give it as a bound ("<x"). Source:
   `results/phase2_collapse_{mutual_knn,cka}.csv`.
-- **Capability figures** (next four): alignment vs. capability (1 − WikiText-2 bpb for Qwen3, ImageNet k-NN for
-  DINOv3). Reference on every panel: the dense family (black, the phase-1 scaling result) and a linear fit of dense
-  alignment on 1 − bpb (Huh et al.'s Fig. 3 relation) or on accuracy, extended as a dashed line.
+- **Capability figures** (next two, DINOv3 only): alignment vs. ImageNet k-NN accuracy. Reference on every panel: the
+  dense family (black) and a linear fit of dense alignment on accuracy, extended as a dashed line.
   **Only configs at sparsity (channel fraction c for channel pruning) 5, 10, 15, 20, 25 and 50% are shown**, so
-  the comparison is at fixed pruning levels rather than a capability cut. Axes span all shown points; collapsed
-  configs (random, channel magnitude) stretch the Qwen3 axis to high bpb.
+  the comparison is at fixed pruning levels rather than a capability cut. The Qwen3 counterpart (alignment vs.
+  1 − WikiText-2 bpb, the Huh et al. Fig. 3 relation) is not drawn, as it is hard to read; finding 10 uses its numbers.
   Per-config distance to the line (all configs, `shown` column): `results/phase2_capability_line_{mutual_knn,cka}.csv`.
 - **Size figures** (last four): **Pareto frontiers** of alignment vs. effective size (parameters, log x), where
   effective size = non-zero parameters used for features (all parameters except `lm_head`, minus pruned weights;
@@ -169,14 +168,26 @@ the first pruned point x.
 | channel Wanda-WIT (paired) | 0.29 | 0.42 | 0.20 | 0.27 | 0.56 | 0.51 |
 | channel random | 0.15 | 0.25 | 0.24 | 0.26 | 0.44 | 0.49 |
 
-![Qwen3 capability, unstructured](../../figures/phase2_capability_llm_mutual_knn.png)
-![Qwen3 capability, channel](../../figures/phase2_capability_llm_channel_mutual_knn.png)
 ![DINOv3 capability, unstructured](../../figures/phase2_capability_vit_mutual_knn.png)
 ![DINOv3 capability, channel](../../figures/phase2_capability_vit_channel_mutual_knn.png)
 ![Qwen3 Pareto, unstructured](../../figures/phase2_frontier_llm_mutual_knn.png)
 ![Qwen3 Pareto, channel](../../figures/phase2_frontier_llm_channel_mutual_knn.png)
 ![DINOv3 Pareto, unstructured](../../figures/phase2_frontier_vit_mutual_knn.png)
 ![DINOv3 Pareto, channel](../../figures/phase2_frontier_vit_channel_mutual_knn.png)
+
+**The same figures under CKA** (fixed layers, eval set 0; collapse floor and dense references recomputed under CKA).
+
+![Sparsity, unstructured, both families (CKA)](../../figures/phase2_sparsity_combined_cka.png)
+![Qwen3 sparsity, unstructured (CKA)](../../figures/phase2_sparsity_llm_cka.png)
+![Qwen3 sparsity, channel (CKA)](../../figures/phase2_sparsity_llm_channel_cka.png)
+![DINOv3 sparsity, unstructured (CKA)](../../figures/phase2_sparsity_vit_cka.png)
+![DINOv3 sparsity, channel (CKA)](../../figures/phase2_sparsity_vit_channel_cka.png)
+![DINOv3 capability, unstructured (CKA)](../../figures/phase2_capability_vit_cka.png)
+![DINOv3 capability, channel (CKA)](../../figures/phase2_capability_vit_channel_cka.png)
+![Qwen3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_llm_cka.png)
+![Qwen3 Pareto, channel (CKA)](../../figures/phase2_frontier_llm_channel_cka.png)
+![DINOv3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_vit_cka.png)
+![DINOv3 Pareto, channel (CKA)](../../figures/phase2_frontier_vit_channel_cka.png)
 
 Also: `figures/phase2_retention_sparsity_{llm,vit}_*.png` (alignment retention = pruned / dense vs. block-weight
 sparsity).
@@ -237,7 +248,8 @@ sparsity).
      0.034 (ViT-7B random 15%). Seed-means near the transition are correspondingly uncertain.
    - max and fixed differ (by > 0.005) almost only for collapsed models.
 10. **At 5–50% sparsity, pruned LLMs sit on or slightly above the dense scaling line; pruned ViTs sit on it**
-    (capability figures; 5, 10, 15, 20, 25 and 50% configs, every method).
+    (dense linear fit of alignment on 1 − bpb or on ImageNet accuracy; 5, 10, 15, 20, 25 and 50% configs, every method;
+    `results/phase2_capability_line_*.csv`).
     - Within the dense capability range (bpb 0.617–0.845), 90/111 pruned Qwen3 configs lie above the dense fit (median
       +0.002; largest: Qwen3-8B channel Wanda-WIT 25% +0.029, Qwen3-4B / 8B channel Wanda-WIT 20% +0.024 / +0.023,
       Qwen3-14B magnitude 15% +0.020). Wanda-C4 tracks the line (15/23 above, median +0.001). The 5–20% configs
@@ -481,7 +493,7 @@ set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual 
 - `results/phase2[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)
 - `results/phase2_cross_llm_k{5,20}.csv`
 - `results/imagenet/<model>/<method>.csv`
-- `figures/phase2_{sparsity,capability,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
+- `figures/phase2_{sparsity,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_capability_vit[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
 - `results/phase2_capability_line_{mutual_knn,cka}.csv`, `results/phase2_collapse_{mutual_knn,cka}.csv`
 - `results/phase2_frontier_{mutual_knn,cka}.csv`, `results/param_counts.csv` (`param_counts.py`)
 - Jobs: `slurm/manage.py` (extraction, ImageNet, alignment), `slurm/phase2_extras.sbatch` (dense pairs on sets 1/2/coco5k, embeddings-only, k = 5/20)

@@ -12,8 +12,8 @@ Pruned ViTs are compared to dense --llm, pruned LLMs to dense --vit (eval set 0,
 Outputs (figures/<name>_<metric>.{png,pdf}):
   phase2_sparsity_{vit,llm}             alignment vs. block-weight sparsity, all configs, sigmoid fit per size
   results/phase2_collapse_<metric>.csv  per (method, size): collapse sparsity s1/2 (sigmoid midpoint), width, floor
-  phase2_capability_{vit,llm}           alignment vs. capability (ImageNet acc / WikiText-2 bpb), with the dense family
-                                        and its linear fit (vs. 1 - bpb / accuracy) as reference
+  phase2_capability_vit                 alignment vs. ImageNet accuracy, with the dense family and its linear fit as
+                                        reference (the Qwen3 version, vs. 1 - bpb, is computed for the CSV but not drawn)
   results/phase2_capability_line_<metric>.csv  per pruned config: fitted dense line at its capability and the excess
   phase2_retention_sparsity_{vit,llm}   alignment retention vs. block-weight sparsity
   phase2_frontier_{vit,llm}             alignment vs. effective size / biggest dense model (log), every pruned size
@@ -229,7 +229,10 @@ def capability_fig(d, dense, grid, models, family, cap_col, title, name, llm):
     title = (f"{title}  (shown: sparsity / channel fraction " + ", ".join(f"{x:.0%}" for x in CAP_SPARSITIES)
              + f"; {shown.method.isin(sum(grid, [])).sum()}/{drawn.sum()} pruned configs)")
     finish(fig, axes, colors, models, family, title, extra)
-    save(fig, name)
+    if llm:  # alignment vs. 1 - bpb is hard to read: not saved (the capability-line CSV is still written)
+        plt.close(fig)
+    else:
+        save(fig, name)
     line = np.polyval(fit, lin(d.cap.values))
     inr = (d.cap >= dd[cap_col].min()) & (d.cap <= dd[cap_col].max())
     return d.assign(line=line, excess=d.score_fixed - line, in_dense_range=inr, shown=d.index.isin(shown.index))
