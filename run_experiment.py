@@ -23,7 +23,8 @@ ALL_METRICS = ['next_token', 'illegal_moves', 'sampled_routes', 'traversal', 'co
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--data', type=str, default='random-walks')
-parser.add_argument('--method', type=str, default='none', choices=pruning.METHODS)
+parser.add_argument('--method', default='none', type=pruning.canonical,
+                    choices=pruning.METHODS)
 parser.add_argument('--sparsity', type=float, default=0.0)
 parser.add_argument('--seed', type=int, default=0, help='pruning seed (only affects random pruning)')
 parser.add_argument('--scope', type=str, default='all', choices=['all', 'mlp', 'attn'],

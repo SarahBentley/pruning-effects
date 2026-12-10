@@ -93,7 +93,7 @@ METRICS = [  # key, label, color, marker, linestyle
 fig, ax = plt.subplots(figsize=(9.5, 5.4))
 for key, label, color, marker, ls in METRICS:
   base = fnum(dense[key])                     # each metric as a proportion of the unpruned model's value
-  pts = [(x, m / base, lo / base, hi / base) for x, m, lo, hi in curve('wanda_output', key)]
+  pts = [(x, m / base, lo / base, hi / base) for x, m, lo, hi in curve('wanda', key)]
   draw(ax, pts, color, marker, ls, label)
 style_axes(ax, "Proportion of\nUnpruned Model's Score")
 ax.set_ylim(-0.03, 1.06)
@@ -118,10 +118,10 @@ save(fig, 'story_metrics')
 METHODS = [  # id, label, color, marker, linestyle
     ('random', 'Random', '#257de0', 'o', '-'),
     ('magnitude', 'Magnitude', '#f47230', 's', '-'),
-    ('wanda_matrix', 'Wanda (per matrix)', '#00b894', '^', '-'),
-    ('wanda_output', 'Wanda (per output)', '#f2a600', 'v', '-'),
-    ('channel_magnitude', 'Channel (magnitude)', '#ee7fac', 'D', '--'),
-    ('channel_wanda', 'Channel (Wanda)', '#008a17', 'P', '--'),
+    ('wanda', 'Wanda', '#f2a600', 'v', '-'),
+    ('ch-random', 'Channel (random)', '#00b894', '^', '--'),
+    ('ch-magnitude', 'Channel (magnitude)', '#ee7fac', 'D', '--'),
+    ('ch-wanda', 'Channel (Wanda)', '#008a17', 'P', '--'),
 ]
 fig, axes = plt.subplots(1, 2, figsize=(16, 6.8), sharex=True)
 for ax, (key, ylabel) in zip(axes, [('compression_precision', 'Compression Precision'),

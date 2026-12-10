@@ -254,7 +254,8 @@ def eval_complete(out_dir, args, full):
 def main():
   p = argparse.ArgumentParser()
   p.add_argument('--data', default='random-walks')
-  p.add_argument('--method', default='none', choices=pruning.METHODS)
+  p.add_argument('--method', default='none', type=pruning.canonical,
+                 choices=pruning.METHODS)
   p.add_argument('--sparsity', type=float, default=0.0)
   p.add_argument('--seed', type=int, default=0, help='pruning seed (random pruning only)')
   p.add_argument('--train-seed', type=int, default=0, help='retraining seed: data offset + dropout')

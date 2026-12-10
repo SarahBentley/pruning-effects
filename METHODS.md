@@ -23,77 +23,110 @@ values within noise (Table X).
 
 ## Pruning
 
+All pruning uses the project's shared library, `standardized_pruning.py`, copied unchanged from the
+`main` branch. Its conventions are specified in `pruning_spec.md` and are the same across the
+project's branches. `pruning.py` only adapts it to our model and data (calibration routes, run names,
+the MLP-only ablation). The check of this setup against our earlier code is described at the end of
+this section.
+
 ### Scope
 
 We follow standard practice for pruning large language models (Sun et al., 2024; Frantar & Alistarh,
 2023; Ma et al., 2023).
 
-- **Unstructured methods** prune every linear layer inside the transformer blocks:
+- **Unstructured methods** prune every linear weight matrix inside the transformer blocks:
   - attention: the query, key and value projections and the output projection;
   - MLP: the up-projection (1,600 → 6,400) and the down-projection (6,400 → 1,600).
 - **Treatment of the fused attention matrix.** GPT-2 stores Q, K and V as one matrix. We prune them as
   three separate matrices, matching how Llama-style models are pruned.
 - **Not pruned:** embeddings, the language-model head (tied to the token embedding), LayerNorms and
-  biases. Block linear weights are 99.5% of all parameters.
+  biases. The one exception is the biases of removed MLP channels (see channel pruning below). Block
+  linear weights are 99.5% of all parameters.
 - **Sparsity is uniform.** Every pruned matrix gets the same sparsity *s*, so there is no per-layer
   allocation.
-- **Sparsity levels:** *s* ∈ {25, 50, 75, 90}%.
-- **No retraining in the one-shot experiments.** Weights are zeroed with no fine-tuning (see
-  Retraining below).
+- **Sparsity levels:** *s* ∈ {0, 5, 10, 15, 20, 25, 50, 75, 90}%, the project's shared grid; 0% is
+  the dense model. The 5–20% steps cover the low-sparsity range in more detail.
+- **One-shot.** The mask is computed once from the dense model and multiplied into the weights, with no
+  fine-tuning and no weight reconstruction. This is the condition every analysis is compared on;
+  retraining (below) is an extra.
 
 ### Methods
 
-| Method | Score for weight $W_{ij}$ (input *j* → output *i*) or neuron *j* | Weights compared against each other | Reference |
+| Method | Score for weight $W_{ij}$ (input *j* → output *i*) or channel *j* | Weights compared against each other | Reference |
 |---|---|---|---|
-| Random | uniform random | per matrix | Liu et al. (2022) |
-| Magnitude | $\lvert W_{ij}\rvert$ | per matrix | Han et al. (2015) |
-| Wanda (per matrix) | $\lvert W_{ij}\rvert \cdot \lVert X_j \rVert_2$ | per matrix | Sun et al. (2024), course-notebook variant |
-| Wanda (per output) | $\lvert W_{ij}\rvert \cdot \lVert X_j \rVert_2$ | per output neuron | Sun et al. (2024), as in the paper |
-| Channel (magnitude) | $\lVert W^{\text{down}}_{j,:} \rVert_2$ | MLP neurons within a layer | Li et al. (2017); Ma et al. (2023) |
-| Channel (Wanda) | $\lVert X_j \rVert_2 \cdot \lVert W^{\text{down}}_{j,:} \rVert_2$ | MLP neurons within a layer | Sun et al. (2024), applied to neurons |
+| `random` | uniform random | per matrix | Liu et al. (2022) |
+| `magnitude` | $\lvert W_{ij}\rvert$ | per matrix | Han et al. (2015) |
+| `wanda` | $\lvert W_{ij}\rvert \cdot \lVert X_j \rVert_2$ | per output row | Sun et al. (2024), with dense-model calibration |
+| `ch-random` | uniform random | MLP channels within a layer | Liu et al. (2022), applied to channels |
+| `ch-magnitude` | $\lVert W^{\text{down}}_{:,j} \rVert_2$ | MLP channels within a layer | Li et al. (2017); Ma et al. (2023) |
+| `ch-wanda` | $\lVert X_j \rVert_2 \cdot \lVert W^{\text{down}}_{:,j} \rVert_2$ | MLP channels within a layer | Sun et al. (2024), applied to channels |
+
+In every method, the round(*s* · *N*) lowest-scoring weights (or channels) of each comparison group of
+size *N* are removed. Ties are broken by index (stable sort).
 
 **Random pruning** (Liu et al., 2022) removes a uniformly random set of weights from each matrix. It is
-the naive baseline. We use three mask seeds (0, 1, 2) and report their mean and range.
+the naive baseline. The random numbers come from a single CPU generator, consumed in a fixed order
+(blocks, then matrices within each block), so masks do not depend on the device. We use three mask
+seeds (0, 1, 2) and report their mean and range.
 
 **Magnitude pruning** (Han et al., 2015) removes the weights with the smallest absolute value. It
 assumes that small weights contribute little to the output.
 
 **Wanda** (Sun et al., 2024; "pruning by Weights and activations") scales each weight's magnitude by
 the norm of the input feature it multiplies, $\lVert X_j \rVert_2$.
-- **How the norm is computed.** The norm is taken over all non-pad token positions of a small
-  calibration set. A large weight on a feature that is almost always near zero contributes little and
-  can be pruned. A small weight on a feature with large activations may matter.
-- **No updates.** Wanda uses one forward pass and does not update any weights.
-- **Calibration set.** 128 routes sampled uniformly from the training set (seed 0). These are disjoint
-  from the held-out evaluation set. Input norms are recorded with forward hooks on every pruned
-  layer of the dense model, in a single pass.
-- **Two variants, differing in which weights compete:**
-  - *Per output* (Wanda's default): each output neuron loses the same fraction *s* of its inputs.
-  - *Per matrix* (the variant in our course notebook): one cut over the whole matrix.
+- **How the norm is computed.** $\lVert X_j \rVert_2 = \sqrt{\max(\sum x_j^2, 10^{-12})}$ over all
+  non-pad token positions of a calibration set, accumulated in fp64. A large weight on a feature that
+  is almost always near zero contributes little and can be pruned. A small weight on a feature with
+  large activations may matter.
+- **No updates.** Wanda uses forward passes only and does not update any weights.
+- **Calibration set.** 128 routes sampled uniformly from the training set (seed 0), disjoint from the
+  held-out evaluation set.
+- **Comparison group.** Each output neuron loses the same fraction *s* of its inputs, as in Sun et al.
+- **Dense-model calibration (difference from the reference code).** The reference implementation
+  recomputes each block's input norms on a model whose earlier blocks are already pruned. Following the
+  shared spec, we compute all norms in one pass through the dense model. Each layer's scores then
+  depend only on that layer and the dense model, so masks are nested across sparsities (anything
+  removed at 50% is also removed at 75%) and one set of norms serves every sparsity. The gap to the
+  reference version is likely largest at 75–90%. We call the method "Wanda with dense-model
+  calibration".
 
-  Sun et al. report that the per-output comparison is important for LLMs, so we test both.
-
-In both unstructured granularities we prune exactly round(*s* · *N*) weights with the lowest scores,
-where *N* is the size of the group compared.
-
-**Channel (structured) pruning** removes whole MLP hidden neurons.
-- **What is removed.** Removing neuron *j* deletes column *j* of the up-projection, its bias, and row
-  *j* of the down-projection. The model becomes physically smaller.
-- **How many.** Each layer keeps round((1 − *s*) · 6,400) neurons. Attention heads are not removed.
-- **Magnitude score.** The L2 norm of the neuron's outgoing weights, i.e. how strongly it writes to
-  the residual stream. This is the neuron-level analogue of L1/L2-norm filter pruning (Li et al., 2017).
-- **Wanda score.** The magnitude score multiplied by the neuron's activation norm on the calibration
-  set, as in Wanda. It prunes neurons with large weights that rarely fire.
+**Channel (structured) pruning** removes whole MLP hidden neurons ("channels"). Attention is untouched.
+- **What is removed.** Removing channel *j* zeroes column *j* of the up-projection and its bias, and
+  row *j* of the down-projection (in GPT-2's [in, out] storage). The down-projection's bias stays.
+  Zeroing gives exactly the outputs of deleting the channel and keeps every matrix the same shape.
+- **How many.** Each layer loses round(*s* · 6,400) channels.
+- **Magnitude score.** The L2 norm of the channel's outgoing weights, i.e. how strongly it writes to
+  the residual stream. This is the channel-level analogue of L1/L2-norm filter pruning (Li et al., 2017).
+- **Wanda score.** The magnitude score multiplied by the channel's activation norm entering the
+  down-projection, computed as for Wanda. It prunes channels with large weights that rarely fire.
+  `ch-wanda` is exactly `ch-magnitude` times the activation term, so comparing the two isolates the
+  activation term, just as `magnitude` vs. `wanda` does for unstructured pruning.
+- **Random score.** Uniform random, from the same CPU generator as random pruning.
 
 **Equal parameter cost.** The MLP holds two-thirds of the block weights. Channel pruning at *s* of MLP
-neurons therefore removes ≈ (2/3)·*s* of block weights. We plot every method against the
+channels therefore removes ≈ (2/3)·*s* of block weights. We report the fraction of exactly-zero block
+weights (`sparsity_report`) for every run, and plot every method against the
 **fraction of block linear weights removed**, so structured and unstructured methods are compared at
 equal parameter cost. *(Or: we plot nominal sparsity and note that channel pruning removes fewer
 weights. Choose one and match the figures.)*
 
-**MLP-only ablation.** To separate *where* channel pruning removes weights (only the MLP) from *how* (whole
-neurons), we also run magnitude pruning restricted to the two MLP matrices. It touches the same
-matrices as channel pruning but removes individual weights.
+**MLP-only ablation (extra).** To separate *where* channel pruning removes weights (only the MLP) from
+*how* (whole channels), we also run magnitude pruning restricted to the two MLP matrices: the shared
+library's masks are kept for the MLP matrices and the attention matrices are left dense. It touches
+the same matrices as channel pruning but removes individual weights.
+
+### Check against our earlier implementation
+
+Our 25–90% results for `magnitude`, `wanda`, `ch-magnitude` and `ch-wanda` were produced with our own
+code before the shared library existed (then named `wanda_output`, `channel_magnitude` and
+`channel_wanda`; channels were sliced out instead of zeroed). On the real model, the shared library
+reproduces those masks. Channel masks are identical (0 of 307,200 channels differ at any sparsity).
+For magnitude and Wanda at most 32 of 1.47 billion weights differ (≤ 2·10⁻⁸; exact ties at the
+cutoff, which the library breaks by index), and the input norms agree to 1.6·10⁻⁷ relative (`scripts/verify_standardized.py`,
+`results/standardization_check.json`). We therefore reuse those results and run only the new
+sparsities (5–20%). Random masks differ, because the earlier code drew random numbers on the GPU, so
+all `random` runs were redone and `ch-random` was added. Earlier results that are no longer used
+(old random masks, the per-matrix Wanda variant) are in `results_legacy/`.
 
 ## World-model metrics
 
@@ -193,16 +226,16 @@ valid traversals for *p* ∈ {0.01, 0.1, 0.5, 0.75}, with 100 held-out prompts p
 
 ## Retraining after pruning
 
-To test whether damage to the world model can be repaired, we retrain three models: Wanda (per
-output) at 90%, channel (magnitude) at 90%, and the dense model as a control. The control separates
-recovery from the effect of extra training alone.
+To test whether damage to the world model can be repaired, we retrain `wanda` and `ch-magnitude` at
+75% and 90% sparsity, and the dense model as a control. The control separates recovery from the effect
+of extra training alone. Retraining is an extra condition; one-shot pruning is the shared comparison.
 
 - **Starting point.** Each model is pruned exactly as in the one-shot experiments.
 - **What is trained.** All remaining weights are fine-tuned (full fine-tuning, not low-rank adapters).
 - **Keeping sparsity fixed.** For unstructured masks, a gradient hook zeroes the gradient of every
   pruned weight. The mask is also re-applied after each optimizer step as a safeguard, which guarantees
   exact zeros. The hook alone already keeps them at zero: with zero gradients, Adam's moment estimates
-  for those weights stay zero, and weight decay leaves a zero weight unchanged. Channel-pruned models are physically smaller and need no mask. Sparsity
+  for those weights stay zero, and weight decay leaves a zero weight unchanged. Channel-pruned models were retrained before the switch to the shared library, with the removed channels sliced out (physically smaller matrices, so no mask is needed). Slicing and zeroing give the same function and the same kept channels, and `pruning.load_pruned_state_dict` loads these checkpoints into the zeroed layout. Sparsity
   is checked before every evaluation.
 - **Data.** We retrain on the model's own training set, read sequentially from a random offset.
   Excluded: the 1,000 test routes and 2,000 validation routes, the latter used for loss monitoring.
@@ -218,7 +251,7 @@ recovery from the effect of extra training alone.
 - **Budget.** 1M routes, about 1.1% of one epoch and 20.8k optimizer steps, the same for every model.
   The original training used a constant learning rate of 1e-4.
 - **Learning rate.** Chosen by a pilot on Wanda 90%: 200k routes at each of {1e-5, 3e-5, 1e-4}, judged
-  by held-out validation loss (0.547, 0.435 and 0.423). We use **1e-4** for all three runs.
+  by held-out validation loss (0.547, 0.435 and 0.423). We use **1e-4** for all runs.
 - **Evaluation points.**
   - After 0.5M routes: next-token, traversal, compression and distinction (300 trials each).
   - After 1M routes: the full suite with the trial counts above, including detours.

@@ -20,10 +20,10 @@ os.makedirs(OUT, exist_ok=True)
 METHODS = [  # id, label, color, marker, linestyle
     ('random', 'Random', '#257de0', 'o', '-'),
     ('magnitude', 'Magnitude', '#f47230', 's', '-'),
-    ('wanda_matrix', 'Wanda (per matrix)', '#00b894', '^', '-'),
-    ('wanda_output', 'Wanda (per output)', '#f2a600', 'v', '-'),
-    ('channel_magnitude', 'Channel (magnitude)', '#ee7fac', 'D', '--'),
-    ('channel_wanda', 'Channel (Wanda)', '#008a17', 'P', '--'),
+    ('wanda', 'Wanda', '#f2a600', 'v', '-'),
+    ('ch-random', 'Channel (random)', '#00b894', '^', '--'),
+    ('ch-magnitude', 'Channel (magnitude)', '#ee7fac', 'D', '--'),
+    ('ch-wanda', 'Channel (Wanda)', '#008a17', 'P', '--'),
 ]
 INK, INK2, GRID = '#1f1f1f', '#6b6b6b', '#e6e6e6'
 COLLAPSE = 0.1  # valid traversals below this -> model can't navigate; its world-model scores are vacuous
@@ -162,5 +162,5 @@ for ax, (mid, mlabel, *_rest) in zip([a for row in axes for a in row], METHODS):
   ax.set_xlim(-0.02, 0.92)
   ax.set_ylim(-0.03, 1.05)
 finish(fig, [list(a) for a in axes], 'by_method', order_labels=[m[2] for m in METRICS],
-       note='x = 0 is the dense model. Random pruning: mean over 3 seeds, band = min-max across seeds. '
+       note='x = 0 is the dense model. Random and channel-random pruning: mean over 3 seeds, band = min-max across seeds. '
             + COLLAPSE_NOTE)

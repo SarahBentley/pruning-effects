@@ -1,6 +1,6 @@
 """Sanity checks for retrain.py on a tiny GPT-2 (CPU, seconds):
   * pruned weights stay exactly zero through AdamW steps (with weight decay), kept weights move;
-  * channel-pruned (smaller) models train;
+  * channel-pruned models (channels zeroed by the shared library) keep their zeros too;
   * the route stream resumes at exactly the same route, and different seeds start elsewhere;
   * the learning-rate schedule warms up and decays to min_frac.
 
@@ -22,11 +22,11 @@ base = GPT2Model(tok, vocab_size=len(tok.word_to_id), n_embd=64, n_layer=2, n_he
 seqs = pruning.load_calibration_sequences('random-walks', tok, 16, seed=0)
 dev = torch.device('cpu')
 
-for method in ['magnitude', 'wanda_output', 'random', 'channel_magnitude']:
+for method in ['magnitude', 'wanda', 'random', 'ch-magnitude', 'ch-random']:
   m = copy.deepcopy(base)
   pruning.prune_model(m, method, 0.75, seed=0, num_calib=8)
-  masks = retrain.build_masks(m) if method in pruning.UNSTRUCTURED_METHODS else {}
-  assert (len(masks) > 0) == (method in pruning.UNSTRUCTURED_METHODS), method
+  masks = retrain.build_masks(m) if method in pruning.MASKED_METHODS else {}
+  assert len(masks) > 0, method
   before = {n: l.weight.detach().clone() for n, l in pruning.block_linear_layers(m)}
   nz0 = pruning.count_block_weights(m)
   m.train()

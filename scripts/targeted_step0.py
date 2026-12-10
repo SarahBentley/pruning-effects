@@ -27,7 +27,7 @@ def load(run):
     a = json.load(open(f'results/retrain/{run}/args.json'))
     pruning.prune_model(model, a['method'], a['sparsity'], seed=a['seed'])
     sd = torch.load(os.path.join(CKPT_DIR, run, 'final_bf16.pt'), map_location=model.device)
-    model.load_state_dict({k: v.float() for k, v in sd.items()})
+    pruning.load_pruned_state_dict(model, sd)   # handles pre-library sliced channel checkpoints
   model.eval()
   return model
 

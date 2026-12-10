@@ -1,13 +1,20 @@
-"""One-shot pruning methods for the GPT-2 navigation models.
+"""Pruning for the GPT-2 navigation models.
 
-Adapted from lab2_pruning (1).ipynb (written for Gemma's gate/up/down_proj) to GPT-2, whose linear
-layers are transformers' Conv1D: y = x @ W + b with W stored as [in_features, out_features].
+The shared methods come from the project's library, `standardized_pruning.py` (copied unchanged
+from the `main` branch; conventions in `pruning_spec.md`). This file only adapts it to our model
+and data:
+  * the library gets the HF model (`model.model` of the Lightning wrapper);
+  * Wanda calibration = 128 training routes (random seeks into train_sequences.txt, seed 0),
+    padding excluded, norms from one pass through the dense model;
+  * `scope` restricts unstructured pruning to the MLP or attention matrices (ablations), by keeping
+    the library's masks only inside the scope.
 
-Scope (see EXPERIMENTS.md):
-  * unstructured methods prune every linear layer in the transformer blocks
-    (attn.c_attn split into Q/K/V, attn.c_proj, mlp.c_fc, mlp.c_proj); embeddings, LM head,
-    LayerNorms and biases are untouched.
-  * channel methods remove MLP hidden neurons (c_fc columns + bias, c_proj rows).
+Shared methods (`pruning_spec.md`): random, magnitude, wanda (per output row, dense-model
+calibration), ch-random, ch-magnitude, ch-wanda (MLP channels, zeroed not sliced).
+Old run names are accepted as aliases (LEGACY_NAMES).
+
+Extras, not part of the shared spec: the targeted-pruning methods (taylor_/targeted_ neurons and
+heads; see EXPERIMENTS.md "Targeted pruning").
 """
 import os
 import random
@@ -16,17 +23,27 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-UNSTRUCTURED_METHODS = ['random', 'magnitude', 'wanda_matrix', 'wanda_output']
-CHANNEL_METHODS = ['channel_magnitude', 'channel_wanda']
+import standardized_pruning as sp
+
+UNSTRUCTURED_METHODS = list(sp.UNSTRUCTURED_METHODS)       # random, magnitude, wanda
+CHANNEL_METHODS = list(sp.CHANNEL_METHODS)                 # ch-random, ch-magnitude, ch-wanda
+SHARED_METHODS = UNSTRUCTURED_METHODS + CHANNEL_METHODS
+SPARSITIES = list(sp.SPARSITIES)
+# Names used before the switch to the shared library (same masks; see scripts/verify_standardized.py)
+LEGACY_NAMES = {'wanda_output': 'wanda', 'channel_magnitude': 'ch-magnitude', 'channel_wanda': 'ch-wanda'}
 # Targeted pruning (targeted.py, EXPERIMENTS.md "Targeted pruning"): sparsity = fraction of units
 # (MLP neurons or attention heads) removed, ranked across the whole model. taylor_* = least important
 # units (the matched baseline); targeted_* = the most harmful half of the 2x least important units.
 NEURON_METHODS = ['taylor_neuron', 'targeted_neuron']
 HEAD_METHODS = ['taylor_head', 'targeted_head']
 TARGETED_METHODS = NEURON_METHODS + HEAD_METHODS
-MASKED_METHODS = UNSTRUCTURED_METHODS + HEAD_METHODS     # retraining keeps zeros with masks
-METHODS = ['none'] + UNSTRUCTURED_METHODS + CHANNEL_METHODS + TARGETED_METHODS
+MASKED_METHODS = SHARED_METHODS + HEAD_METHODS     # zeroed weights; retraining keeps them with masks
+METHODS = ['none'] + SHARED_METHODS + TARGETED_METHODS
 TARGETED_SCORES = 'results/targeted/scores.pt'
+
+
+def canonical(method):
+  return LEGACY_NAMES.get(method, method)
 
 
 def get_blocks(model):
@@ -41,17 +58,6 @@ def block_linear_layers(model):
     yield f'h.{i}.attn.c_proj', block.attn.c_proj
     yield f'h.{i}.mlp.c_fc', block.mlp.c_fc
     yield f'h.{i}.mlp.c_proj', block.mlp.c_proj
-
-
-def _weight_groups(name, weight):
-  """Split a weight into the matrices that are pruned independently.
-
-  c_attn fuses Q, K, V along the output dim; treat them as three matrices (as for Llama q/k/v_proj).
-  Returns views into `weight`.
-  """
-  if name.endswith('attn.c_attn'):
-    return list(weight.data.chunk(3, dim=1))
-  return [weight.data]
 
 
 # ----------------------------------------------------------------------------------------------
@@ -75,122 +81,27 @@ def load_calibration_sequences(data, tokenizer, num_sequences=128, seed=0):
   return sequences
 
 
-@torch.no_grad()
-def collect_input_norms(model, calib_sequences, batch_size=16):
-  """Return {layer_name: sum over non-pad tokens of x_j^2}, shape [in_features], for every block
-  linear layer. (Wanda's ||X_j||_2 is the sqrt of this.)"""
+def calibration_batches(model, calib_sequences, batch_size=16):
+  """Padded {input_ids, attention_mask} batches on the model's device, for sp.input_norms."""
   from model import collate_fn
-  model.eval()
-  sq_norms = {}
-  state = {'mask': None}
-  hooks = []
+  out = []
+  for i in range(0, len(calib_sequences), batch_size):
+    b = collate_fn([{'input_ids': s, 'attention_mask': [1] * len(s), 'labels': s}
+                    for s in calib_sequences[i:i + batch_size]])
+    out.append({'input_ids': b['input_ids'].to(model.device),
+                'attention_mask': b['attention_mask'].to(model.device)})
+  return out
 
-  def make_hook(name):
-    def hook(module, args, output):
-      x = args[0].detach().float()                       # [B, T, in]
-      m = state['mask'].to(x.dtype).unsqueeze(-1)         # [B, T, 1]
-      s = (x.pow(2) * m).sum(dim=(0, 1))
-      sq_norms[name] = sq_norms.get(name, 0) + s
-    return hook
 
-  for name, layer in block_linear_layers(model):
-    hooks.append(layer.register_forward_hook(make_hook(name)))
-  try:
-    for i in range(0, len(calib_sequences), batch_size):
-      batch = collate_fn([{'input_ids': s, 'attention_mask': [1] * len(s), 'labels': s}
-                          for s in calib_sequences[i:i + batch_size]])
-      input_ids = batch['input_ids'].to(model.device)
-      mask = batch['attention_mask'].to(model.device)
-      state['mask'] = mask
-      model.model(input_ids, attention_mask=mask)
-  finally:
-    for h in hooks:
-      h.remove()
-  return sq_norms
+def dense_input_norms(model, data='random-walks', num_calib=128):
+  """Library input norms (||X_j||_2 per block linear input) from the dense model."""
+  seqs = load_calibration_sequences(data, model.tokenizer, num_calib, seed=0)
+  return sp.input_norms(model.model, calibration_batches(model, seqs))
 
 
 # ----------------------------------------------------------------------------------------------
-# Unstructured pruning
+# Targeted pruning (extras)
 # ----------------------------------------------------------------------------------------------
-
-def _prune_lowest(weight_view, scores, sparsity, per_output):
-  """Zero the lowest-scoring weights of `weight_view` ([in, out]) in place.
-
-  per_output=False: one cut over the whole matrix, exactly round(s * numel) weights.
-  per_output=True : each output neuron (column) loses exactly round(s * in_features) inputs.
-  """
-  if sparsity <= 0:
-    return
-  # weight_view may be a non-contiguous chunk of c_attn, so build a contiguous mask and multiply.
-  mask = torch.ones(scores.shape, dtype=weight_view.dtype, device=weight_view.device)
-  if per_output:
-    k = int(round(sparsity * scores.shape[0]))
-    if k == 0:
-      return
-    idx = torch.topk(scores, k, dim=0, largest=False).indices    # [k, out]
-    mask.scatter_(0, idx, 0.0)
-  else:
-    k = int(round(sparsity * scores.numel()))
-    if k == 0:
-      return
-    idx = torch.topk(scores.flatten(), k, largest=False).indices
-    mask.view(-1)[idx] = 0.0
-  weight_view.mul_(mask)
-
-
-@torch.no_grad()
-def prune_unstructured(model, method, sparsity, seed=0, sq_norms=None, scope='all'):
-  gen = None
-  if method == 'random':
-    gen = torch.Generator(device=model.device).manual_seed(seed)
-  for name, layer in block_linear_layers(model):
-    if (scope == 'mlp' and '.mlp.' not in name) or (scope == 'attn' and '.attn.' not in name):
-      continue
-    W = layer.weight
-    if method in ('wanda_matrix', 'wanda_output'):
-      x_norm = torch.sqrt(sq_norms[name].clamp_min(1e-12)).to(W.device)    # [in]
-    for view in _weight_groups(name, W):
-      if method == 'random':
-        scores = torch.rand(view.shape, generator=gen, device=view.device)
-      elif method == 'magnitude':
-        scores = view.abs().float()
-      else:  # wanda: |W_ij| * ||X_i||, input dim is dim 0 for Conv1D
-        scores = view.abs().float() * x_norm.unsqueeze(1)
-      _prune_lowest(view, scores, sparsity, per_output=(method == 'wanda_output'))
-
-
-# ----------------------------------------------------------------------------------------------
-# Channel (structured) pruning of MLP hidden neurons
-# ----------------------------------------------------------------------------------------------
-
-@torch.no_grad()
-def channel_scores(model, method, sq_norms=None):
-  """One score per MLP hidden neuron per layer: {layer_idx: [intermediate]}."""
-  scores = {}
-  for i, block in enumerate(get_blocks(model)):
-    out_w = block.mlp.c_proj.weight.detach().float()          # [intermediate, d_model]
-    s = torch.linalg.vector_norm(out_w, dim=1)                 # ||outgoing weights of neuron j||
-    if method == 'channel_wanda':
-      x_norm = torch.sqrt(sq_norms[f'h.{i}.mlp.c_proj'].clamp_min(1e-12)).to(s.device)
-      s = s * x_norm
-    scores[i] = s
-  return scores
-
-
-@torch.no_grad()
-def prune_channels(model, scores, sparsity):
-  for i, block in enumerate(get_blocks(model)):
-    mlp = block.mlp
-    n = mlp.c_fc.weight.shape[1]
-    n_keep = int(round(n * (1.0 - sparsity)))
-    if n_keep >= n:
-      continue
-    keep = torch.topk(scores[i], n_keep).indices.sort().values
-    mlp.c_fc.weight = nn.Parameter(mlp.c_fc.weight.data[:, keep].contiguous())
-    mlp.c_fc.bias = nn.Parameter(mlp.c_fc.bias.data[keep].contiguous())
-    mlp.c_fc.nf = n_keep
-    mlp.c_proj.weight = nn.Parameter(mlp.c_proj.weight.data[keep, :].contiguous())
-
 
 @torch.no_grad()
 def prune_neurons_global(model, order, shape):
@@ -276,33 +187,39 @@ def count_block_weights(model):
   return counts
 
 
-def prune_model(model, method, sparsity, seed=0, data='random-walks', num_calib=128, scope='all'):
-  """Prune `model` in place. Returns a report with achieved sparsities.
+def prune_model(model, method, sparsity, seed=0, data='random-walks', num_calib=128, scope='all',
+                norms=None):
+  """Prune `model` (Lightning wrapper) in place. Returns a report with achieved sparsities.
 
-  scope='all': unstructured methods prune every block linear layer (attention + MLP).
-  scope='mlp': unstructured methods prune only the MLP layers (ablation matching channel pruning's
-               location). Channel methods always act on MLP neurons, so scope does not apply to them.
-  scope='attn': unstructured methods prune only the attention layers (Q, K, V, output projection);
-               the complement of scope='mlp'.
+  Shared methods go through standardized_pruning.compute_masks / apply_masks. `norms` (from
+  dense_input_norms) can be passed to reuse them across sparsities; otherwise they are computed here.
+
+  scope='all': prune every block matrix (the shared condition).
+  scope='mlp' / 'attn': unstructured methods only; masks outside the scope are reset to keep-all
+  (MLP-only / attention-only ablations). Channel methods act on MLP neurons, so scope does not apply.
   """
+  method = canonical(method)
   assert method in METHODS, method
   assert scope in ('all', 'mlp', 'attn'), scope
   assert scope == 'all' or method in UNSTRUCTURED_METHODS, 'scope=mlp/attn is only for unstructured methods'
   before = count_block_weights(model)
   extra = {}
   if method != 'none' and sparsity > 0:
-    sq_norms = None
-    if method in ('wanda_matrix', 'wanda_output', 'channel_wanda'):
-      calib = load_calibration_sequences(data, model.tokenizer, num_calib, seed=0)
-      sq_norms = collect_input_norms(model, calib)
-    if method in UNSTRUCTURED_METHODS:
-      prune_unstructured(model, method, sparsity, seed=seed, sq_norms=sq_norms, scope=scope)
+    if method in SHARED_METHODS:
+      if method in sp.NEEDS_NORMS and norms is None:
+        norms = dense_input_norms(model, data, num_calib)
+      masks = sp.compute_masks(model.model, method, sparsity, norms=norms, seed=seed)
+      if scope != 'all':
+        keep = '.mlp.' if scope == 'mlp' else '.attn.'
+        masks = {k: (v if keep in k else torch.ones_like(v)) for k, v in masks.items()}
+      sp.apply_masks(model.model, masks)
+      rep = sp.sparsity_report(model.model)
+      extra = {k: rep[k] for k in ('block_weight_sparsity', 'mlp_weight_sparsity', 'non_mlp_weight_sparsity')}
+      extra['pruning_library'] = 'standardized_pruning.py'
     elif method in NEURON_METHODS:
       extra = prune_neurons_global(model, *targeted_removal(method, sparsity))
-    elif method in HEAD_METHODS:
-      extra = prune_heads(model, *targeted_removal(method, sparsity))
     else:
-      prune_channels(model, channel_scores(model, method, sq_norms), sparsity)
+      extra = prune_heads(model, *targeted_removal(method, sparsity))
   after = count_block_weights(model)
 
   def frac_removed(groups):
@@ -319,6 +236,33 @@ def prune_model(model, method, sparsity, seed=0, data='random-walks', num_calib=
       'block_weights_original': before['attn'][1] + before['mlp'][1],
       'block_weights_remaining': after['attn'][0] + after['mlp'][0],
   }
+
+
+@torch.no_grad()
+def load_pruned_state_dict(model, sd):
+  """Load a fine-tuned state dict into a model pruned with prune_model (same method and sparsity).
+
+  Checkpoints written before the switch to the shared library sliced removed MLP channels out
+  (c_fc [in, kept], c_fc.bias [kept], c_proj [kept, out]); now they are zeroed in full-size
+  matrices. Sliced tensors are scattered back into the kept channels, which are the nonzero
+  columns of the pruned model's c_fc.
+  """
+  own = model.state_dict()
+  fixed = {}
+  for k, v in sd.items():
+    v = v.to(own[k].dtype)
+    if v.shape != own[k].shape:
+      layer = k.rsplit('.mlp.', 1)[0] + '.mlp.'
+      kept = torch.nonzero(own[layer + 'c_fc.weight'].abs().sum(0)).flatten().to(v.device)
+      assert len(kept) == (v.shape[1] if k.endswith('c_fc.weight') else v.shape[0]), k
+      full = torch.zeros(own[k].shape, dtype=v.dtype, device=v.device)
+      if k.endswith('c_fc.weight'):
+        full[:, kept] = v
+      else:                                    # c_fc.bias [kept] or c_proj.weight [kept, out]
+        full[kept] = v
+      v = full
+    fixed[k] = v
+  model.load_state_dict(fixed)
 
 
 def set_seed(seed):

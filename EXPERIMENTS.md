@@ -472,3 +472,52 @@ prefixes on 1000 held-out routes (ε = 0.01). Sampled routes are 1000 free sampl
 | taylor_head 5% | 0.485 | 0.994 / 0.994 | 0.75 / 0.61 | 0.018% | 62.1% | 208 | 0.420 |
 
 Both baselines are at dense-retrained level (compression std error ≈ 0.018 each).
+
+## Switch to the shared pruning library (2026-12-09)
+
+The project standardized pruning across branches (`main`: `standardized_pruning.py`,
+`pruning_spec.md`). This branch now uses that library unchanged; `pruning.py` is a thin wrapper. Method
+names follow the spec: `wanda_output` → `wanda`, `channel_magnitude` → `ch-magnitude`, `channel_wanda` →
+`ch-wanda`. The old names are still accepted as aliases. Earlier sections of this file use the old names.
+The retraining recipe is unchanged (decision 2026-12-09).
+
+**Check on the real model** (`scripts/verify_standardized.py`, job 32464875,
+`results/standardization_check.json`): library masks vs. our earlier code at 25/50/75/90%.
+
+| Method | Decisions that differ |
+|---|---|
+| `ch-magnitude`, `ch-wanda` | 0 of 307,200 channels at every sparsity |
+| `magnitude` | 16–32 of 1.47 billion weights (≤ 2.2·10⁻⁸) |
+| `wanda` | 2–28 of 1.47 billion weights (≤ 1.9·10⁻⁸) |
+| Wanda input norms | max relative difference 1.6·10⁻⁷ (fp32 vs fp64 accumulation) |
+
+The weight differences are exact ties at the cutoff (`topk` vs. the library's stable sort), so the
+reused results are effectively the library's results.
+
+**What changed in the results folders**
+- Renamed to the new method names: `results/` runs, `results/retrain/` runs and their scratch
+  checkpoints. The `method` field in the JSONs was updated; `method_legacy_name` keeps the old one.
+- Moved to `results_legacy/`:
+  - old random masks: the GPU generator gives different masks from the library's CPU generator;
+  - `wanda_matrix`: not in the spec;
+  - the first pilot.
+- Channel-pruned retrained checkpoints were saved with sliced matrices.
+  `pruning.load_pruned_state_dict` loads them into the zeroed layout; this is tested.
+- Tests: `scripts/test_all.sbatch`, all passed (job 32464874).
+  - The library's own tests pass, except those that build Qwen3 or DINOv3 models: transformers 4.41
+    does not have those.
+  - `scripts/test_pruning.py` now also checks that the library gives the same masks and outputs as
+    the earlier code (`scripts/legacy_pruning.py`).
+
+**Runs** (`scripts/conditions_std.txt`):
+- Tasks 1–64 (jobs 32464877 on `mit_normal_gpu` and 32464878 on `mit_preemptable`):
+  - `magnitude`, `wanda`, `ch-magnitude`, `ch-wanda` at 5/10/15/20%;
+  - `random` and `ch-random` at all 8 sparsities × seeds 0/1/2.
+  - All metrics: compression and distinction with 1000 trials, plus `illegal_moves` and
+    `sampled_routes`.
+- Tasks 65–81 (job 32465217): backfill `illegal_moves` and `sampled_routes` on the dense model and the
+  16 reused runs. Finished metrics are skipped, so only these two run.
+
+**Retraining:** no new runs. The 75% and 90% `wanda` / `ch-magnitude` retrained runs and the dense
+control use masks identical to the library's, so they stand. The two unfinished targeted 5% retraining
+runs (step 3) were dropped: the screen already showed targeted ≈ baseline.
