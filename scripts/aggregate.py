@@ -4,13 +4,13 @@ import csv, glob, json, os
 rows = []
 for run_dir in sorted(glob.glob('results/*/')):
   run = os.path.basename(run_dir.rstrip('/'))
-  if run.startswith('pilot'):
+  if run.startswith('pilot') or not os.path.exists(os.path.join(run_dir, 'prune_report.json')):
     continue
   def load(name):
     p = os.path.join(run_dir, f'{name}.json')
     return json.load(open(p)) if os.path.exists(p) else {}
   rep = load('prune_report')
-  row = {'run': run, 'method': rep.get('method'), 'nominal_sparsity': rep.get('nominal_sparsity'),
+  row = {'run': run, 'method': rep.get('method') + ('-' + rep['scope'] if rep.get('scope', 'all') != 'all' else ''), 'nominal_sparsity': rep.get('nominal_sparsity'),
          'seed': rep.get('seed'), 'untrained': rep.get('untrained'),
          'block_weights_removed': rep.get('block_weights_removed'),
          'attn_weights_removed': rep.get('attn_weights_removed'),

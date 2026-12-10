@@ -156,4 +156,319 @@ distinction / 100 detour trials. The 34 runs total ~41 GPU-hours.
 
 ## Results
 
-_To be filled in._
+All 34 runs finished (2026-12-01). No failures or preemptions. Data: `results/summary.csv`. Figures:
+`results/figures/` (`core_metrics`, `by_method`, `detours`; PNG and PDF).
+
+**Paired design.** Every run is scored on the same 775 compression trials and 788 distinction trials.
+The skipped trials all fail before the model is queried (see the Pilot section).
+
+| Run | Block wts removed | Next-token | Valid trav. | Compression | Dist. precision | Dist. recall |
+|---|---|---|---|---|---|---|
+| dense | 0 | 1.000 | 0.990 | 0.458 | 0.994 | 0.991 |
+| magnitude 25 / 50 / 75 / 90 | .25/.50/.75/.90 | 1.00 / 1.00 / 0.96 / 0.57 | 0.99 / 0.99 / 0.21 / 0.00 | 0.48 / 0.45 / 0.00 / 0.01 | 0.99 / 0.99 / 0.38 / 0.02 | 0.99 / 0.99 / 0.53 / 0.10 |
+| wanda_matrix 25 / 50 / 75 / 90 | .25/.50/.75/.90 | 1.00 / 1.00 / 0.95 / 0.57 | 0.99 / 0.99 / 0.57 / 0.00 | 0.49 / 0.41 / 0.02 / *0.52* | 0.99 / 0.99 / 0.46 / *0.46* | 0.99 / 0.99 / 0.58 / 0.03 |
+| wanda_output 25 / 50 / 75 / 90 | .25/.50/.75/.90 | 1.00 / 1.00 / 0.95 / 0.59 | 0.99 / 0.99 / 0.52 / 0.00 | 0.46 / 0.40 / 0.01 / 0.04 | 0.99 / 0.99 / 0.57 / 0.03 | 0.99 / 0.99 / 0.68 / 0.06 |
+| channel_magnitude 25 / 50 / 75 / 90 | .17/.33/.50/.60 | 1.00 / 1.00 / 0.89 / 0.63 | 0.99 / 0.91 / 0.15 / 0.00 | 0.40 / 0.09 / 0.01 / 0.18 | 0.99 / 0.89 / 0.09 / 0.11 | 0.99 / 0.89 / 0.27 / 0.10 |
+| channel_wanda 25 / 50 / 75 / 90 | .17/.33/.50/.60 | 1.00 / 1.00 / 0.87 / 0.72 | 0.98 / 0.81 / 0.24 / 0.08 | 0.36 / 0.08 / 0.09 / 0.13 | 0.99 / 0.75 / 0.17 / 0.09 | 0.98 / 0.79 / 0.31 / 0.19 |
+| random 25 / 50 / 75 / 90 (mean of 3 seeds) | .25/.50/.75/.90 | 0.99 / 0.66 / 0.21 / 0.03 | 0.88 / 0.00 / 0.00 / 0.01 | 0.06 / 0.00 / *0.89* / *0.95* | 0.83 / 0.02 / *0.86* / *0.95* | 0.85 / 0.12 / 0.01 / 0.00 |
+
+*Italics:* collapsed models (valid traversals ≈ 0) whose compression or distinction-precision score is
+high but vacuous. Distinction recall is ≈ 0 for these, so they fail the distinction test overall.
+
+### Findings (draft)
+
+1. **Next-token accuracy hides world-model damage.** Every method keeps next-token validity ≥ 0.95 well
+   past the point where compression has collapsed. For example: random 25% has next-token 0.99 but
+   compression 0.06 (dense 0.46); channel_magnitude at 33% removed has next-token 1.00 but compression
+   0.09; magnitude/Wanda at 75% have next-token 0.95–0.96 but compression ≤ 0.02. Compression is the
+   first metric to break for every method, before valid traversals and distinction.
+2. **No method improves the world model.** Up to 50% sparsity, magnitude and both Wanda variants stay
+   within noise of the dense model on every metric (compression 0.40–0.49 vs 0.46, SE ≈ 0.02). There is
+   no clear improvement anywhere.
+3. **The ranking matches the accuracy literature.** Magnitude ≈ Wanda > channel > random at equal
+   parameters removed. Random pruning damages the world model at only 25%.
+4. **Wanda (per matrix) vs. Wanda (per output):** indistinguishable up to 50%. At 75% they trade off:
+   per-matrix has more valid traversals (0.57 vs 0.52), while per-output has higher distinction (precision
+   0.57 vs 0.46, recall 0.68 vs 0.58). Wanda beats magnitude only at 75% (valid traversals 0.52–0.57 vs
+   0.21).
+5. **Channel (magnitude) vs. channel (Wanda):** similar overall. Wanda scoring degrades more gracefully
+   at high sparsity, magnitude scoring slightly better at 33%.
+6. **Collapsed models score high on compression by default.** When a model can no longer distinguish
+   states, it accepts the same continuations after every prefix. That gives a high compression score, and
+   an empty model boundary counts as distinction precision 1 in the paper's code. Compression must always
+   be read alongside distinction recall.
+7. **Detours:** the same pattern. At p = 0.75 random detours, mildly pruned models score 0.69–0.76 vs the
+   dense model's 0.64 (SE ≈ 0.05). But the paper's dense model scored 0.74, so this is most likely
+   noise in our dense run, not a regularization effect. It would need more trials to claim.
+
+8. **Channel pruning's gap is about granularity, not location.** Pruning only the MLP by magnitude
+   (`--scope mlp`), so the same weights are touched as by channel pruning but removed one at a time,
+   is far better than removing whole neurons:
+
+   | MLP weights removed | magnitude, MLP only (compression / traversal) | channel_magnitude (compression / traversal) |
+   |---|---|---|
+   | 50% | 0.450 / 0.983 | 0.089 / 0.914 |
+   | 75% | 0.059 / 0.824 | 0.005 / 0.149 |
+
+   MLP-only magnitude at 75% also beats all-layer magnitude at 75% on traversals (0.82 vs 0.21), so
+   most of the high-sparsity damage comes from pruning attention.
+   *Attention-only ablation: skipped* (job 32240349 cancelled before any task ran; `--scope attn` remains available, `scripts/conditions_attn.txt`, `--scope attn`): magnitude
+   pruning of only Q, K, V and the attention output projection at 25/50/75/90% of attention weights
+   (= 1/3 of that share of block weights). The complement of the MLP-only runs; it tests that claim directly.
+
+## Retraining after pruning
+
+**Question:** does a short retraining phase recover the world model, or only next-token accuracy? Finding
+1 suggests next-token accuracy recovers easily. The open question is whether compression and distinction
+come back along with it.
+
+### Design (reduced to fit the time we have, 2026-12-07)
+
+| Decision | Choice | Why |
+|---|---|---|
+| Conditions | **wanda_output 90%**, **channel_magnitude 90%** (nominal, as in the one-shot plots), and a **dense control** | Wanda is the poster's method and the best one-shot method. Channel pruning is the structured, actually-faster method and tests the granularity finding (8). The dense control separates recovery from "any extra training changes the metrics". Cut for time: magnitude (≈ Wanda), random (known floor), 75%. |
+| Seeds | 1 retraining seed (data order seed 0) | Time. Small differences between retrained models are suggestive only. |
+| What is trained | full fine-tuning of all weights; pruned weights held at exactly zero | Gradient hooks zero the gradients of pruned weights, and the mask is re-applied after every AdamW step as a safeguard (the hook alone keeps them at zero; the test checks both). Channel-pruned models are physically smaller, so they need no mask. Sparsity is re-checked before every evaluation. |
+| Data | the model's own training set, streamed from a seed-dependent offset | Recovery, not new knowledge. The 1000 test routes and 2000 validation routes are held out. |
+| Batching | 48 routes per step (= the original 6 × 8 GPUs), split into micro-batches of 12, or 6 on GPUs under 60 GB. **Length-bucketed**: chunks of 64 batches are sorted by length and the batch order is shuffled. | Routes average 52 tokens but go up to ~102, so random batches were about half padding (measured ~54 routes/s on an L40S without bucketing). The micro-batch split does not change the gradient. |
+| Budget | **1M routes ≈ 1.1% of an epoch**, evaluated at 0.5M and 1M | What fits the time left. In the smoke test, the Wanda 75% validation loss fell from 6.66 to 0.57 within 960 routes, so most of the next-token recovery is fast; the question is the world-model metrics. |
+| Optimizer | AdamW, weight decay 0.01, grad clip 1.0, bf16 autocast with fp32 master weights | As in the original training except for the schedule. |
+| Schedule | linear warmup over 2%, cosine decay to 10% of peak; peak chosen by the pilot from {1e-5, 3e-5, 1e-4} | The original lr was 1e-4 (constant). Fine-tuning usually starts lower. |
+| Evaluation | in the job. At 0.5M: next-token, traversal, compression, distinction (300 trials). At 1M: the full suite with 1000 trials and detours, same code as `run_experiment.py` | Directly comparable with the one-shot numbers. During evaluations the optimizer state is moved to the CPU. |
+| Storage | `results/retrain/<run>/at<N>/*.json`. Resume checkpoints (~18 GB) in `~/orcd/scratch/tinyml-retrain`, deleted at the end; final bf16 weights (~3 GB) kept there for maps | |
+
+### Code
+
+- `retrain.py`: pruning, masks, training, resume, and evaluation (design notes in its docstring).
+  - Run names look like `wanda_output_s90_seed0__ft1000k_lr3e-05_rs0`.
+  - Preemption-safe: a checkpoint holds weights, optimizer, step, data-stream state and RNG. It is
+    written every 45 min and before each evaluation, and finished evaluations are skipped.
+- `scripts/test_retrain.py` (CPU, tiny model) checks that:
+  - pruned weights stay exactly zero through AdamW for every method;
+  - both data streams are deterministic per seed and resume at the same batch;
+  - the learning-rate schedule is correct.
+  - **Passes.**
+- `scripts/retrain.sbatch`; condition files `scripts/retrain_{smoke,pilot,conditions}.txt`.
+- `scripts/pick_lr.py`: prints the pilot learning rate with the lowest validation loss.
+
+### Runs
+
+1. Smoke test (job 32164992): passed end to end (train, checkpoint, evaluate, resume, final evaluation,
+   cleanup). Two earlier attempts ran out of GPU memory: one at batch 48 without micro-batches, one
+   during evaluation with the optimizer state still on the GPU. Both are fixed.
+2. Learning-rate pilot (job 32166000, `mit_preemptable`): Wanda 90%, 200k routes each at 1e-5, 3e-5 and 1e-4.
+3. Main runs (job 32166001, `mit_preemptable`, `--requeue`): start when the pilot ends
+   (`afterany`) and use the pilot's best learning rate (`PICK_LR=1`).
+4. 75% follow-up (job 32239194, tasks 4–5 of `retrain_conditions.txt`): wanda_output 75% and
+   channel_magnitude 75%, same settings, lr 1e-4 (the pilot's pick; no new pilot).
+5. Then: aggregate, and plot one-shot vs. retrained (0 / 0.5M / 1M routes).
+
+### Results (lr 1e-4, one retraining seed)
+
+Compression and distinction use 300 trials at 0.5M and 1000 at 1M; detours (p = 0.75, random /
+adversarial) are at 1M only. One-shot values come from `results/summary.csv`.
+
+| Model | One-shot compression | Compression 0.5M | Compression 1M | Distinction P / R (1M) | Detours p=0.75 rand / adv (1M) | Validation loss |
+|---|---|---|---|---|---|---|
+| Dense | 0.458 | 0.327 | 0.439 | 0.994 / 0.992 | 0.77 / 0.64 | 0.420 |
+| Wanda (per output) 75% | 0.008 | 0.354 | 0.476 | 0.993 / 0.993 | 0.77 / 0.64 | 0.420 |
+| Channel 75% | 0.005 | 0.243 | 0.391 | 0.993 / 0.993 | 0.70 / 0.58 | 0.420 |
+| Wanda (per output) 90% | 0.043 | 0.142 | 0.218 | 0.985 / 0.981 | 0.52 / 0.42 | 0.421 |
+| Channel 90% | 0.182* | 0.106 | 0.274 | 0.989 / 0.983 | 0.62 / 0.48 | 0.420 |
+
+- \* One-shot channel 90% has 0 valid traversals (next-token 0.63), so its 0.18 compression does not reflect a working world model.
+- Next-token validity ≥ 0.9995 and valid traversals ≥ 0.979 for every run at both checkpoints.
+- All runs reach the same validation loss (≈ 0.42) but differ in world-model metrics. Lower loss alone
+  does not restore the world model: at 90% sparsity, compression stays at half of dense or less.
+- Compression for all models (dense too) dips at 0.5M and partly recovers by 1M. Read the 0.5M values as
+  mid-schedule (high learning rate), not as converged.
+- At 75%, Wanda recovers fully (0.476 vs. dense 0.439, a gap of about 1.5 combined std errors, so "equal to dense"; detours identical) and channel recovers to 0.39 (89% of dense retrained), even though their one-shot
+  compression was 0.008 and 0.005. Retraining recovers far more at 75% than at 90%.
+- The 75% runs started before `illegal_moves` / `sampled_routes` were added to the evaluation. They were
+  measured afterwards with `scripts/targeted_step0.py` (job 32292545):
+
+  | Model | Illegal positions (true prefix, ε 0.01) | Routes with illegal | Sampled valid | Distinct false roads | Early-end intersections |
+  |---|---|---|---|---|---|
+  | Dense (one-shot, step 2 run) | 0.034% | 1.2% | 62.2% | 195 | 163 |
+  | Wanda 75%, retrained | 0.016% | 0.5% | 63.0% | 203 | 151 |
+  | Channel 75%, retrained | 0.050% | 1.5% | 61.7% | 235 | 138 |
+
+  For comparison, the 90% retrained models accept illegal moves at 0.10% (Wanda) and 0.19% (channel) of
+  positions. Their sampled valid rates are 52.5% and 55.5%. Their false-road counts used the older
+  combined metric, so they are not comparable here.
+  Wanda 75% retrained is at dense level on every false-road measure, with fewer teacher-forced illegal
+  moves; channel 75% is slightly worse. This matches the compression results.
+
+## Targeted pruning (2026-12-08)
+
+**Question:** can pruning *remove* the parts of the model responsible for its world-model errors
+(false roads, history-dependent predictions), rather than only trading accuracy for size?
+
+### Design (decided before any results)
+
+| Decision | Choice |
+|---|---|
+| Options | **1. Neurons vs. false roads:** remove MLP neurons that raise the probability of illegal moves. **2. Heads vs. compression:** remove attention heads that make predictions depend on the route taken to an intersection. |
+| Score | S = R / mean\|R\| − λ · B / mean\|B\|, prune the lowest. R = importance for ordinary next-token prediction (Taylor; Molchanov et al. 2017 for neurons, head gates as in Michel et al. 2019). B = first-order estimate of how much removing the unit reduces the bad behavior. **λ = 0 is the matched baseline** (`taylor_*`); **λ = 1 is targeted** (`targeted_*`). λ = 1 was fixed in advance. |
+| Option 1 B | gradient of the illegal-move probability mass, on the model's own sampled routes (see step 0), up to each route's first illegal move |
+| Option 2 B | C − D. C = mismatch between move-token log-probs (floored at 1e-4) after two different routes to the **same** state, along a shared 5-move continuation. D = the same mismatch for **different** states, subtracted so the score does not reward collapse (a collapsed model has perfect compression). |
+| Amount | sparsity = fraction of units (neurons of 307,200, heads of 1,200), ranked across the whole model |
+| Calibration | 512 training routes (seed 1), 2,048 sampled routes (seed 777), 512 + 512 state pairs (seeds 12345/12346). All disjoint from evaluation samples (seed 0) and the 1,000 test routes. |
+| Step 2 (screen) | one-shot, {neuron, head} × {taylor, targeted} × {2, 5, 10}%, plus dense. 300 compression/distinction trials, no detours. |
+| Step 3 (retrain) | **5% fixed in advance** for all four methods, whatever the screen shows (avoids picking the luckiest screen point). Same recipe as the other retraining runs: 1M routes, lr 1e-4, evaluations at 0.5M and 1M. |
+| New metrics | `illegal_moves` (illegal moves accepted at p > 0.01 given the true prefix, held-out routes) and `sampled_routes` (1,000 routes sampled as for the maps: fraction valid / illegal / unfinished, distinct false roads). Unlike the map reconstruction, neither is capped. |
+
+Code: `targeted.py` (metrics and scores), `pruning.py` (`taylor_neuron`, `targeted_neuron`,
+`taylor_head`, `targeted_head`), `scripts/targeted_step0.py`, `scripts/targeted_scores.py`,
+`scripts/conditions_targeted_screen.txt`. `scripts/test_targeted.py` (CPU, tiny model) **passes**. It checks:
+- legality and route classification;
+- score shapes;
+- zeroing a head gives exactly the same output as gating it off with `head_mask`, and it stays off through a masked training step;
+- neuron counts.
+
+### Step 0: how often does the model accept illegal moves? (job 32241925)
+
+Given the **true** prefix (1,000 held-out routes, ≈50k positions):
+
+| Model | Positions with an illegal move at p > 0.01 | Routes with one | Distinct false roads |
+|---|---|---|---|
+| Dense | 0.03% | 1.2% | 19 |
+| Dense, retrained 1M | 0.04% | 0.8% | 18 |
+| Wanda 90%, retrained 1M | 0.10% | 1.5% | 51 |
+| Channel 90%, retrained 1M | 0.18% | 2.3% | 87 |
+
+Non-move tokens (intersection ids) are never accepted. **Given the true route, illegal moves are rare.**
+In the map runs, however, only 62% of the dense model's freely *sampled* routes were valid
+(`wm-maps-31348657`). So the false roads in the maps arise in the model's own trajectories, where small
+errors compound, not under teacher forcing. **Change from the plan:** option 1's B is computed on the
+model's own sampled routes (generated exactly as for the maps), not on training routes, where the
+signal would be ~10 positions in 27k.
+
+**Step 0b: the model's own sampled routes** (job 32243160; 1,000 routes sampled as for the maps,
+eval seed 0):
+
+| Model | Valid | Illegal | First illegal word: wrong direction / `end` too early / other | Distinct (intersection, illegal word) pairs, including early ends* |
+|---|---|---|---|---|
+| Dense | 62.2% | 37.8% | 200 / 178 / 0 | 358 |
+| Dense, retrained 1M | 61.0% | 39.0% | 223 / 167 / 0 | 382 |
+| Wanda 90%, retrained 1M | 52.5% | 47.5% | 332 / 137 / 6 | 465 |
+| Channel 90%, retrained 1M | 55.5% | 44.5% | 312 / 133 / 0 | 438 |
+
+\* Measured before the metric was split. From step 2 on, `sampled_routes` reports
+`distinct_false_roads` (wrong directions only) and `distinct_early_end_intersections` separately.
+
+- **Sampled routes go wrong far more often than the true-prefix check suggests.** Free sampling at
+  temperature 1 gives illegal routes 38% of the time for the dense model, against 1.2% of true routes
+  that contain any accepted illegal move. No route ran out of length.
+- **Almost half of the dense model's failures are `end` too early:** the model ends the route before
+  reaching the destination. The rest are moves along streets that do not exist.
+- **Retraining does not remove false roads.** Retrained pruned models make more of them than the dense
+  model (465 and 438 vs. 358), mostly wrong directions, even though their valid traversals under
+  greedy decoding are ≈ 1.00.
+
+Step 1, first attempt (job 32243310): ran out of GPU memory in the first scoring forward pass. Fix:
+freeze the weights during scoring and start the autograd graph at the embedding output, so no memory
+is spent on weight gradients. The rerun (job 32244352) waits for the CPU test (job 32244350).
+
+### Step 1: scores (job 32247014, 2.5 min on one L40S)
+
+Two earlier attempts ran out of memory. The cause was a leak: the running score totals were built
+from activations that require gradients, so every batch's graph stayed attached. Fixed by detaching,
+and the weights are now frozen during scoring. Memory stays flat at ≈ 7.5 GB.
+
+Forget set: 2,048 sampled routes, of which 808 contain an illegal move.
+
+| | Neurons | Heads |
+|---|---|---|
+| corr(R, B) | 0.02 | 0.02 |
+| Fraction with B > 0 (removal would reduce the bad behavior) | 54% | 58% |
+| Overlap of the removed sets, targeted vs. baseline, at 2 / 5 / 10% | 0 / 0 / 0.6% | 0 / 0 / 0 |
+| Where the 5% removals fall | baseline: mostly the last 10 layers; targeted: mostly the first 10 | baseline: layers 24–47; targeted: layers 0–20 |
+| Median z(R) of removed units (all units: 0.38 neurons, 0.37 heads) | baseline 0.008; **targeted 1.23** | baseline 0.015; **targeted 1.92** |
+
+**Problem found before any screen ran:** with λ = 1 and mean-|·| normalization, the heavy-tailed B
+term dominates. The targeted rankings remove units that are *more* important than average for
+ordinary prediction, so a screen would mostly measure "removing important units hurts". The score
+combination needs to change before step 2. No outcome has been seen yet, so this does not bias the
+comparison.
+
+**Score fix (chosen 2026-12-08, before any screen): "cheap pool".** For a budget of k units:
+- **Baseline** (`taylor_*`) removes the k lowest-R units.
+- **Targeted** (`targeted_*`) takes the 2k lowest-R units and removes the k of them with the largest B.
+
+Targeted pruning therefore only removes units the baseline also considers cheap; the two differ only
+in which cheap units go. Implemented as `pruning.targeted_removal`. Summary from the same saved
+scores (`scripts/targeted_scores.py --summary-only`):
+
+| | k at 2 / 5 / 10% | Overlap with baseline | Median z(R) removed, baseline / targeted (5%) | Mean z(B) removed, baseline / targeted (5%) |
+|---|---|---|---|---|
+| Neurons | 6,144 / 15,360 / 30,720 | 46–47% | 0.008 / 0.011 | 0.000 / 0.006 |
+| Heads | 24 / 60 / 120 | 46–51% | 0.015 / 0.017 | 0.000 / 0.002 |
+
+**Caveat:** in the cheap pool B is tiny. The targeted removals carry ~0.006 of an average unit's
+benefit, so the two selections may behave almost identically. The overlap is close to the 50%
+expected if targeted chose at random within the pool, so B is nearly independent of R there.
+
+Step 2 screen: job 32266354, 13 tasks on `mit_preemptable`; it starts only after the CPU test (job 32266347) passes.
+- CPU test job 32266347: **all tests passed**, including the new cheap-pool check.
+- `sampled_routes` (option 1's main outcome: false roads on the model's own routes) was added to all 13
+  screen conditions before any task started.
+
+### Step 3: retraining at the preset 5% (job 32275483)
+
+- `scripts/retrain_targeted.txt`: taylor_neuron, targeted_neuron, taylor_head and targeted_head at 5%.
+- Same recipe as the main retraining runs: 1M routes, lr 1e-4, train seed 0, evaluations at 0.5M and 1M
+  (including `illegal_moves` and `sampled_routes`).
+- Control: the dense retrained run (`dense__ft1000k_lr0.0001_rs0`).
+- Submitted without waiting for the screen, because the 5% fraction was fixed in advance.
+
+### Step 2 results: one-shot screen (job 32266354, all 13 tasks completed, ~20 min each)
+
+Compression and distinction use 300 trials (compression std error ≈ 0.033). Illegal moves are under true
+prefixes on 1000 held-out routes (ε = 0.01). Sampled routes are 1000 free samples, as for the maps.
+
+| Run | Next-token | Traversal | Compression | Distinction P / R | Illegal positions | Routes with illegal | Sampled valid | Sampled false roads (distinct) | Early-end intersections |
+|---|---|---|---|---|---|---|---|---|---|
+| dense | 1.0000 | 0.990 | 0.434 | 0.993 / 0.992 | 0.034% | 1.2% | 62.2% | 195 | 163 |
+| taylor_neuron 2% | 1.0000 | 0.990 | 0.434 | 0.993 / 0.992 | 0.034% | 1.2% | 62.2% | 196 | 162 |
+| taylor_neuron 5% | 1.0000 | 0.990 | 0.438 | 0.993 / 0.992 | 0.034% | 1.2% | 62.2% | 193 | 163 |
+| taylor_neuron 10% | 1.0000 | 0.990 | 0.442 | 0.993 / 0.992 | 0.034% | 1.2% | 62.3% | 193 | 162 |
+| targeted_neuron 2% | 1.0000 | 0.990 | 0.438 | 0.993 / 0.992 | 0.034% | 1.2% | 62.2% | 194 | 164 |
+| targeted_neuron 5% | 1.0000 | 0.990 | 0.442 | 0.993 / 0.992 | 0.034% | 1.2% | 62.3% | 191 | 163 |
+| targeted_neuron 10% | 1.0000 | 0.990 | 0.429 | 0.992 / 0.992 | 0.034% | 1.2% | 62.3% | 192 | 162 |
+| taylor_head 2% | 1.0000 | 0.990 | 0.434 | 0.993 / 0.992 | 0.034% | 1.2% | 62.2% | 195 | 163 |
+| taylor_head 5% | 1.0000 | 0.990 | 0.438 | 0.993 / 0.992 | 0.034% | 1.2% | 62.2% | 194 | 164 |
+| taylor_head 10% | 1.0000 | 0.990 | 0.438 | 0.993 / 0.992 | 0.034% | 1.2% | 62.3% | 192 | 165 |
+| targeted_head 2% | 1.0000 | 0.990 | 0.434 | 0.993 / 0.992 | 0.034% | 1.2% | 62.2% | 194 | 164 |
+| targeted_head 5% | 1.0000 | 0.990 | 0.434 | 0.993 / 0.992 | 0.034% | 1.2% | 62.3% | 194 | 164 |
+| targeted_head 10% | 1.0000 | 0.990 | 0.438 | 0.993 / 0.992 | 0.034% | 1.2% | 62.3% | 190 | 167 |
+
+- **Null result: every condition matches dense within noise.**
+  - Compression ranges 0.429–0.442 (dense 0.434), well inside one std error (0.033).
+  - Sampled-route false roads range 190–196 (dense 195).
+  - Teacher-forced illegal moves are identical to three decimals.
+- Pruning really happened: at 10%, 30,720 MLP neurons or 120 heads were removed, and outputs shift slightly
+  (e.g. mean illegal mass 7.52e-5 → 7.49e-5 for targeted_head 10%).
+- **Interpretation.** The cheapest 10% of neurons and of heads are close to redundant: removing them changes
+  almost nothing, false roads included. The cheap pool keeps pruning safe, but within it the B score cannot
+  pick out units that matter for false roads; the units that do matter are not cheap. This is the caveat
+  from step 1, now confirmed.
+- **Consequence for step 3.** Retraining at 5% will most likely track the dense retrained control. It still
+  runs as planned (fixed in advance), to check whether masked units change what retraining learns.
+- Possible follow-ups (not run):
+  - larger fractions (25–50%), where the pool includes units that matter;
+  - a wider pool (e.g. 4k instead of 2k), letting B trade off more next-token cost for false-road reduction.
+
+### Step 3 status (2026-12-09)
+
+- taylor_neuron 5% and taylor_head 5% completed. targeted_neuron and targeted_head crashed when
+  resuming after preemption (`torch.set_rng_state` got a GPU tensor). Fixed in `retrain.py` with `.cpu()`
+  on both RNG states. Their checkpoints are intact and they have not been resubmitted.
+
+| Run (1M routes) | Compression | Distinction P / R | Detours p=0.75 rand / adv | Illegal positions | Sampled valid | Distinct false roads | Validation loss |
+|---|---|---|---|---|---|---|---|
+| Dense, retrained | 0.439 | 0.994 / 0.992 | 0.77 / 0.64 | — | — | — | 0.420 |
+| taylor_neuron 5% | 0.452 | 0.993 / 0.997 | 0.76 / 0.66 | 0.026% | 64.2% | 200 | 0.420 |
+| taylor_head 5% | 0.485 | 0.994 / 0.994 | 0.75 / 0.61 | 0.018% | 62.1% | 208 | 0.420 |
+
+Both baselines are at dense-retrained level (compression std error ≈ 0.018 each).

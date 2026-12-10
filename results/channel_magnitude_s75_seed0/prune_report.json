@@ -8,7 +8,7 @@
  "block_weights_original": 1474560000,
  "block_weights_remaining": 737280000,
  "run_name": "channel_magnitude_s75_seed0",
- "prune_seconds": 0.10140514373779297,
+ "prune_seconds": 0.3623976707458496,
  "untrained": false,
  "args": {
   "data": "random-walks",

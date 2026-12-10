@@ -8,7 +8,7 @@
  "block_weights_original": 1474560000,
  "block_weights_remaining": 147456000,
  "run_name": "wanda_output_s90_seed0",
- "prune_seconds": 2.691814661026001,
+ "prune_seconds": 4.605262994766235,
  "untrained": false,
  "args": {
   "data": "random-walks",

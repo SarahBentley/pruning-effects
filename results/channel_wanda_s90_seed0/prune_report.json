@@ -8,7 +8,7 @@
  "block_weights_original": 1474560000,
  "block_weights_remaining": 589824000,
  "run_name": "channel_wanda_s90_seed0",
- "prune_seconds": 4.082936525344849,
+ "prune_seconds": 3.210794687271118,
  "untrained": false,
  "args": {
   "data": "random-walks",

@@ -47,3 +47,13 @@ for meth in ['magnitude', 'wanda_matrix', 'wanda_output']:
   w[meth] = (mm.model.transformer.h[1].mlp.c_proj.weight != 0)
 assert not torch.equal(w['magnitude'], w['wanda_matrix']) and not torch.equal(w['wanda_matrix'], w['wanda_output'])
 print('ALL TESTS PASSED')
+
+# scope='mlp': only MLP weights pruned, attention untouched, MLP at target sparsity
+for meth in ['magnitude', 'wanda_output']:
+  for s in [0.25, 0.5, 0.9]:
+    mm = copy.deepcopy(base)
+    r = pruning.prune_model(mm, meth, s, num_calib=8, scope='mlp')
+    assert r['attn_weights_removed'] == 0.0, r
+    assert abs(r['mlp_weights_removed'] - s) <= 0.02, r
+    assert abs(r['block_weights_removed'] - s * 2 / 3) <= 0.02, r
+print('MLP-SCOPE TESTS PASSED')

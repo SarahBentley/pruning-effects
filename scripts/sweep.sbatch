@@ -3,6 +3,7 @@
 #   sbatch --array=1-34%8 scripts/sweep.sbatch
 # Extra run_experiment.py flags (e.g. trial counts) can be passed via $EXTRA:
 #   sbatch --array=1-34%8 --export=ALL,EXTRA="--compression-trials 1000" scripts/sweep.sbatch
+# Another conditions file: --export=ALL,CONDITIONS=scripts/conditions_mlp.txt
 # Finished metrics are skipped, so failed/timed-out tasks can be resubmitted as-is.
 #SBATCH -p mit_normal_gpu
 #SBATCH --job-name=wm-sweep
@@ -14,6 +15,6 @@
 module load miniforge
 cd /home/sbentley/tinyml-world-models
 source .venv/bin/activate
-COND=$(sed -n "${SLURM_ARRAY_TASK_ID}p" scripts/conditions.txt)
+COND=$(sed -n "${SLURM_ARRAY_TASK_ID}p" ${CONDITIONS:-scripts/conditions.txt})
 echo "task ${SLURM_ARRAY_TASK_ID}: ${COND} ${EXTRA}"
 python run_experiment.py ${COND} ${EXTRA}

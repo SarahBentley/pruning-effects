@@ -1,0 +1,7 @@
+dense
+wanda_output_s25 --method wanda_output --sparsity 0.25
+wanda_output_s50 --method wanda_output --sparsity 0.5
+wanda_output_s75 --method wanda_output --sparsity 0.75
+wanda_output_s90 --method wanda_output --sparsity 0.9
+random_s50 --method random --sparsity 0.5
+channel_magnitude_s50 --method channel_magnitude --sparsity 0.5

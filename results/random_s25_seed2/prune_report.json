@@ -8,7 +8,7 @@
  "block_weights_original": 1474560000,
  "block_weights_remaining": 1105920000,
  "run_name": "random_s25_seed2",
- "prune_seconds": 0.2643089294433594,
+ "prune_seconds": 0.26990675926208496,
  "untrained": false,
  "args": {
   "data": "random-walks",

@@ -15,16 +15,19 @@ import torch
 
 import metrics
 import pruning
+import targeted
 import utils
 from model import SimpleTokenizer  # noqa: F401 -- tokenizer.pt was pickled as __main__.SimpleTokenizer
 
-ALL_METRICS = ['next_token', 'traversal', 'compression', 'distinction', 'detour']
+ALL_METRICS = ['next_token', 'illegal_moves', 'sampled_routes', 'traversal', 'compression', 'distinction', 'detour']
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--data', type=str, default='random-walks')
 parser.add_argument('--method', type=str, default='none', choices=pruning.METHODS)
 parser.add_argument('--sparsity', type=float, default=0.0)
 parser.add_argument('--seed', type=int, default=0, help='pruning seed (only affects random pruning)')
+parser.add_argument('--scope', type=str, default='all', choices=['all', 'mlp', 'attn'],
+                    help='unstructured methods: prune all block layers, or only the MLP layers')
 parser.add_argument('--eval-seed', type=int, default=0, help='same for every run -> paired comparisons')
 parser.add_argument('--use-untrained-model', action='store_true')
 parser.add_argument('--metrics', type=str, nargs='+', default=ALL_METRICS, choices=ALL_METRICS)
@@ -48,6 +51,8 @@ if args.run_name is None:
     args.run_name = 'dense'
   else:
     args.run_name = f'{args.method}_s{int(round(args.sparsity * 100)):02d}_seed{args.seed}'
+    if args.scope != 'all':
+      args.run_name = f'{args.method}-{args.scope}_s{int(round(args.sparsity * 100)):02d}_seed{args.seed}'
 run_dir = os.path.join(args.out_dir, args.run_name)
 os.makedirs(run_dir, exist_ok=True)
 
@@ -71,7 +76,8 @@ base_tokenizer = model.tokenizer
 
 t0 = time.time()
 pruning.set_seed(args.seed)
-report = pruning.prune_model(model, args.method, args.sparsity, seed=args.seed, data=args.data)
+report = pruning.prune_model(model, args.method, args.sparsity, seed=args.seed, data=args.data,
+                             scope=args.scope)
 report.update({'run_name': args.run_name, 'prune_seconds': time.time() - t0,
                'untrained': args.use_untrained_model, 'args': vars(args),
                'gpu': torch.cuda.get_device_name() if torch.cuda.is_available() else None})
@@ -80,7 +86,7 @@ print(json.dumps({k: v for k, v in report.items() if k != 'args'}, indent=1), fl
 
 dataset = utils.load_heldout_data(args.data, base_tokenizer)
 world = None
-if any(m in args.metrics for m in ['compression', 'distinction', 'detour']):
+if any(m in args.metrics for m in ['compression', 'distinction', 'detour', 'sampled_routes']):
   world = metrics.WorldData(args.data)
 
 
@@ -99,6 +105,10 @@ def run(name, fn):
 
 if 'next_token' in args.metrics:
   run('next_token', lambda: metrics.next_token_test(model, base_tokenizer, dataset))
+if 'illegal_moves' in args.metrics:
+  run('illegal_moves', lambda: targeted.illegal_move_stats(model, base_tokenizer, dataset, eps=args.epsilon))
+if 'sampled_routes' in args.metrics:
+  run('sampled_routes', lambda: targeted.sampled_route_stats(model, base_tokenizer, world, n=1000, seed=0))
 if 'traversal' in args.metrics:
   run('traversal', lambda: metrics.valid_traversals(model, base_tokenizer, dataset))
 if 'compression' in args.metrics:

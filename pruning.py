@@ -18,7 +18,15 @@ import torch.nn as nn
 
 UNSTRUCTURED_METHODS = ['random', 'magnitude', 'wanda_matrix', 'wanda_output']
 CHANNEL_METHODS = ['channel_magnitude', 'channel_wanda']
-METHODS = ['none'] + UNSTRUCTURED_METHODS + CHANNEL_METHODS
+# Targeted pruning (targeted.py, EXPERIMENTS.md "Targeted pruning"): sparsity = fraction of units
+# (MLP neurons or attention heads) removed, ranked across the whole model. taylor_* = least important
+# units (the matched baseline); targeted_* = the most harmful half of the 2x least important units.
+NEURON_METHODS = ['taylor_neuron', 'targeted_neuron']
+HEAD_METHODS = ['taylor_head', 'targeted_head']
+TARGETED_METHODS = NEURON_METHODS + HEAD_METHODS
+MASKED_METHODS = UNSTRUCTURED_METHODS + HEAD_METHODS     # retraining keeps zeros with masks
+METHODS = ['none'] + UNSTRUCTURED_METHODS + CHANNEL_METHODS + TARGETED_METHODS
+TARGETED_SCORES = 'results/targeted/scores.pt'
 
 
 def get_blocks(model):
@@ -131,11 +139,13 @@ def _prune_lowest(weight_view, scores, sparsity, per_output):
 
 
 @torch.no_grad()
-def prune_unstructured(model, method, sparsity, seed=0, sq_norms=None):
+def prune_unstructured(model, method, sparsity, seed=0, sq_norms=None, scope='all'):
   gen = None
   if method == 'random':
     gen = torch.Generator(device=model.device).manual_seed(seed)
   for name, layer in block_linear_layers(model):
+    if (scope == 'mlp' and '.mlp.' not in name) or (scope == 'attn' and '.attn.' not in name):
+      continue
     W = layer.weight
     if method in ('wanda_matrix', 'wanda_output'):
       x_norm = torch.sqrt(sq_norms[name].clamp_min(1e-12)).to(W.device)    # [in]
@@ -182,6 +192,76 @@ def prune_channels(model, scores, sparsity):
     mlp.c_proj.weight = nn.Parameter(mlp.c_proj.weight.data[keep, :].contiguous())
 
 
+@torch.no_grad()
+def prune_neurons_global(model, order, shape):
+  """Remove the MLP neurons with flat indices `order` over `shape` = [n_layer, intermediate]
+  (at least one neuron is kept per layer). Physically shrinks the MLPs."""
+  L, I = shape
+  n_rm = len(order)
+  remove = torch.zeros(L * I, dtype=torch.bool)
+  remove[order] = True
+  remove = remove.view(L, I)
+  for i, block in enumerate(get_blocks(model)):
+    keep = torch.nonzero(~remove[i]).flatten()
+    if len(keep) == 0:
+      keep = torch.zeros(1, dtype=torch.long)
+    if len(keep) == I:
+      continue
+    keep = keep.to(block.mlp.c_fc.weight.device)
+    mlp = block.mlp
+    mlp.c_fc.weight = nn.Parameter(mlp.c_fc.weight.data[:, keep].contiguous())
+    mlp.c_fc.bias = nn.Parameter(mlp.c_fc.bias.data[keep].contiguous())
+    mlp.c_fc.nf = len(keep)
+    mlp.c_proj.weight = nn.Parameter(mlp.c_proj.weight.data[keep, :].contiguous())
+  return {'neurons_removed': int(n_rm), 'neurons_total': L * I,
+          'neurons_removed_per_layer': remove.sum(1).tolist()}
+
+
+@torch.no_grad()
+def prune_heads(model, order, shape):
+  """Zero the attention heads with flat indices `order` over `shape` = [n_layer, n_head]: each
+  head's Q, K, V columns (and biases) of c_attn and its rows of c_proj."""
+  L, H = shape
+  n_rm = len(order)
+  for idx in order.tolist():
+    li, h = divmod(idx, H)
+    attn = get_blocks(model)[li].attn
+    d = attn.c_proj.weight.shape[0]
+    hd = d // H
+    for off in (0, d, 2 * d):                    # Q, K, V blocks of the fused c_attn
+      attn.c_attn.weight[:, off + h * hd: off + (h + 1) * hd] = 0
+      attn.c_attn.bias[off + h * hd: off + (h + 1) * hd] = 0
+    attn.c_proj.weight[h * hd:(h + 1) * hd, :] = 0
+  removed = torch.zeros(L * H, dtype=torch.bool)
+  removed[order] = True
+  return {'heads_removed': int(n_rm), 'heads_total': L * H,
+          'heads_removed_per_layer': removed.view(L, H).sum(1).tolist()}
+
+
+def targeted_removal(method, frac, path=None):
+  """Flat indices (over [n_layer, n_units]) of the units to remove, and the [n_layer, n_units] shape.
+
+  Baseline (taylor_*): the k = round(frac * total) units with the lowest importance R.
+  Targeted (targeted_*), "cheap pool": take the 2k units with the lowest R, then remove the k of
+  them with the largest benefit B (removal most reduces the bad behavior). Targeted pruning thus
+  only ever removes units the baseline also considers cheap; it differs only in which cheap units go.
+  (A first design, S = z(R) - z(B), was dropped before any evaluation: the heavy-tailed B term
+  dominated and it removed units more important than average. See EXPERIMENTS.md, step 1.)
+  """
+  sc = torch.load(path or TARGETED_SCORES)
+  if method in NEURON_METHODS:
+    R, B = sc['neuron']['R'], sc['neuron']['B']
+  else:
+    C, D = sc['head']['C'], sc['head']['D']
+    R, B = sc['head']['R'], C / C.abs().mean() - D / D.abs().mean()
+  k = int(round(frac * R.numel()))
+  order = torch.argsort(R.flatten())
+  if method.startswith('taylor'):
+    return order[:k], R.shape
+  pool = order[:min(2 * k, R.numel())]
+  return pool[torch.argsort(B.flatten()[pool], descending=True)[:k]], R.shape
+
+
 # ----------------------------------------------------------------------------------------------
 # Accounting and entry point
 # ----------------------------------------------------------------------------------------------
@@ -196,17 +276,31 @@ def count_block_weights(model):
   return counts
 
 
-def prune_model(model, method, sparsity, seed=0, data='random-walks', num_calib=128):
-  """Prune `model` in place. Returns a report with achieved sparsities."""
+def prune_model(model, method, sparsity, seed=0, data='random-walks', num_calib=128, scope='all'):
+  """Prune `model` in place. Returns a report with achieved sparsities.
+
+  scope='all': unstructured methods prune every block linear layer (attention + MLP).
+  scope='mlp': unstructured methods prune only the MLP layers (ablation matching channel pruning's
+               location). Channel methods always act on MLP neurons, so scope does not apply to them.
+  scope='attn': unstructured methods prune only the attention layers (Q, K, V, output projection);
+               the complement of scope='mlp'.
+  """
   assert method in METHODS, method
+  assert scope in ('all', 'mlp', 'attn'), scope
+  assert scope == 'all' or method in UNSTRUCTURED_METHODS, 'scope=mlp/attn is only for unstructured methods'
   before = count_block_weights(model)
+  extra = {}
   if method != 'none' and sparsity > 0:
     sq_norms = None
     if method in ('wanda_matrix', 'wanda_output', 'channel_wanda'):
       calib = load_calibration_sequences(data, model.tokenizer, num_calib, seed=0)
       sq_norms = collect_input_norms(model, calib)
     if method in UNSTRUCTURED_METHODS:
-      prune_unstructured(model, method, sparsity, seed=seed, sq_norms=sq_norms)
+      prune_unstructured(model, method, sparsity, seed=seed, sq_norms=sq_norms, scope=scope)
+    elif method in NEURON_METHODS:
+      extra = prune_neurons_global(model, *targeted_removal(method, sparsity))
+    elif method in HEAD_METHODS:
+      extra = prune_heads(model, *targeted_removal(method, sparsity))
     else:
       prune_channels(model, channel_scores(model, method, sq_norms), sparsity)
   after = count_block_weights(model)
@@ -217,10 +311,11 @@ def prune_model(model, method, sparsity, seed=0, data='random-walks', num_calib=
     return 1.0 - kept / orig
 
   return {
-      'method': method, 'nominal_sparsity': sparsity, 'seed': seed,
+      'method': method, 'nominal_sparsity': sparsity, 'seed': seed, 'scope': scope,
       'block_weights_removed': frac_removed(['attn', 'mlp']),
       'attn_weights_removed': frac_removed(['attn']),
       'mlp_weights_removed': frac_removed(['mlp']),
+      **extra,
       'block_weights_original': before['attn'][1] + before['mlp'][1],
       'block_weights_remaining': after['attn'][0] + after['mlp'][0],
   }

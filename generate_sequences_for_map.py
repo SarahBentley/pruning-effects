@@ -13,10 +13,23 @@ import os
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--data', type=str, default='shortest-paths')
+# Optional one-shot pruning before sampling (see pruning.py), e.g. --method wanda_output --sparsity 0.5
+parser.add_argument('--method', type=str, default='none')
+parser.add_argument('--sparsity', type=float, default=0.0)
+parser.add_argument('--seed', type=int, default=0, help='pruning seed (random pruning only)')
+parser.add_argument('--sample-seed', type=int, default=0)
+parser.add_argument('--out', type=str, default=None,
+                    help='write samples here (default: samples/{data}/samples.txt)')
 args = parser.parse_args()
 data = args.data
 
 model = load_model(data, use_untrained_model=False)
+if args.method != 'none' and args.sparsity > 0:
+  import pruning
+  pruning.set_seed(args.seed)
+  print(pruning.prune_model(model, args.method, args.sparsity, seed=args.seed, data=data))
+np.random.seed(args.sample_seed)
+torch.manual_seed(args.sample_seed)
 tokenizer = model.tokenizer
 valid_turns = tokenizer.valid_turns
 node_and_direction_to_neighbor = tokenizer.node_and_direction_to_neighbor
@@ -62,8 +75,9 @@ for _ in bar:
 
 
 # Save samples to `samples/{data}/`
-os.makedirs(f"samples/{data}", exist_ok=True)
-with open(f"samples/{data}/samples.txt", "w") as f:
+out = args.out or f"samples/{data}/samples.txt"
+os.makedirs(os.path.dirname(out), exist_ok=True)
+with open(out, "w") as f:
   for sample in samples:
     f.write(sample)
     f.write("\n")

@@ -1,0 +1,40 @@
+{
+ "compression_precision": 0.0,
+ "std": 0.0,
+ "num_completed": 4,
+ "num_failed": 1,
+ "failure_reasons": {
+  "IndexError: Cannot choose from an empty sequence": 1
+ },
+ "trials": [
+  {
+   "trial": 0,
+   "start": 42437845,
+   "end": 42445700,
+   "prefix_len": 1,
+   "precision": 0.0
+  },
+  {
+   "trial": 1,
+   "start": 42436705,
+   "end": 561035380,
+   "prefix_len": 4,
+   "precision": 0.0
+  },
+  {
+   "trial": 2,
+   "start": 42440345,
+   "end": 42430052,
+   "prefix_len": 10,
+   "precision": 0.0
+  },
+  {
+   "trial": 3,
+   "start": 42437222,
+   "end": 42455761,
+   "prefix_len": 37,
+   "precision": 0.0
+  }
+ ],
+ "seconds": 11.99909520149231
+}
