@@ -324,6 +324,35 @@ sparsity).
       (c = 0.05, block ≈ 0.03–0.04) for 0.6B, 1.7B and 8B and at 0.05 for 4B; only Qwen3-14B lasts (0.29). For DINOv3 it collapses at
       0.06–0.32, at or below channel random everywhere.
 
+### Alignment vs. performance as you prune
+
+One panel per model size; x = sparsity (channel fraction c for channel pruning), shared by both curves. Blue (left
+axis): alignment with the headline dense partner at the fixed layers, eval set 0. Orange (right axis): ImageNet
+k-NN top-1 for DINOv3; WikiText-2 perplexity for Qwen3, on a log scale flipped so that down = worse. Sparsity 0 is
+the dense model. Random / channel random: mean over 3 seeds (perplexity: median). `plot_dualaxis.py`.
+
+![Qwen3, unstructured: alignment and perplexity vs. sparsity](../../figures/phase2_dualaxis_llm_mutual_knn.png)
+![Qwen3, channel: alignment and perplexity vs. channel fraction](../../figures/phase2_dualaxis_llm_channel_mutual_knn.png)
+![DINOv3, unstructured: alignment and ImageNet vs. sparsity](../../figures/phase2_dualaxis_vit_mutual_knn.png)
+![DINOv3, channel: alignment and ImageNet vs. channel fraction](../../figures/phase2_dualaxis_vit_channel_mutual_knn.png)
+
+- **DINOv3: alignment and ImageNet accuracy collapse together**, at nearly the same sparsity, for every size and
+  method; the two curves almost overlap.
+- **Qwen3, magnitude: language modelling breaks first.** Qwen3-14B at 50% has perplexity 303 (dense 6.38) with
+  unchanged alignment (0.158 vs. 0.161); alignment only falls at 75% (finding 2).
+- **Qwen3, Wanda-C4 and channel pruning: alignment drops first.** E.g. channel Wanda-C4 on Qwen3-0.6B to 4B loses
+  alignment steadily from c = 0.05 while perplexity barely moves until c = 0.75.
+- **Random pruning:** both collapse at 10–20% sparsity, alignment slightly earlier.
+- Caveat: perplexity has no natural "collapsed" level, so where the orange Qwen3 curve appears to fall depends on its
+  log axis (it spans 10 to 10¹⁰ because of collapsed configs). ImageNet accuracy (0–100%) does not have this issue.
+
+CKA versions:
+
+![Qwen3, unstructured (CKA)](../../figures/phase2_dualaxis_llm_cka.png)
+![Qwen3, channel (CKA)](../../figures/phase2_dualaxis_llm_channel_cka.png)
+![DINOv3, unstructured (CKA)](../../figures/phase2_dualaxis_vit_cka.png)
+![DINOv3, channel (CKA)](../../figures/phase2_dualaxis_vit_channel_cka.png)
+
 ### Fixed layers vs. max over layers
 
 Every cross-modal score is computed two ways (Setup): **max** over all layer pairs, as in Huh et al., and **fixed** at
@@ -517,6 +546,7 @@ set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual 
 - `results/phase2_cross_llm_k{5,20}.csv`
 - `results/imagenet/<model>/<method>.csv`
 - `figures/phase2_{sparsity,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
+- `figures/phase2_dualaxis_{llm,vit}[_channel]_{mutual_knn,cka}.png` (`plot_dualaxis.py`)
 - `results/phase2_capability_line_{mutual_knn,cka}.csv`, `results/phase2_collapse_{mutual_knn,cka}.csv`
 - `results/phase2_frontier_{mutual_knn,cka}.csv`, `results/param_counts.csv` (`param_counts.py`)
 - Jobs: `slurm/manage.py` (extraction, ImageNet, alignment), `slurm/phase2_extras.sbatch` (dense pairs on sets 1/2/coco5k, embeddings-only, k = 5/20)
