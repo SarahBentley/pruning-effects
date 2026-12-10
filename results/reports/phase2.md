@@ -495,8 +495,68 @@ set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual 
 3. **CKA is erratic on COCO.** Pruning raises fixed CKA for ViT-7B at 75% (magnitude 0.496, Wanda-IN 0.509 vs. dense
    0.431), and the dense family is not monotone in LLM size (Phase 1). CKA conclusions above rest on WIT only.
 
+## Recovering alignment after pruning (continued pretraining)
+
+**Question.** Can the alignment a model acquires by being trained large be kept at a much smaller parameter count?
+Prune Qwen3-1.7B (Wanda-C4) down to Qwen3-0.6B's size, keep the sparsity mask fixed, continue pretraining it with
+next-token prediction, and compare with the dense 0.6B trained on exactly the same tokens.
+
+**Setup** (`recover.py`, `prepare_fineweb.py`, `slurm/recover.sbatch`, `plot_recover.py`).
+- **Two ways of matching 0.6B's size.** Qwen3-1.7B's embedding table (311M, never pruned) is twice the 0.6B's (156M).
+  - *Total-matched* (79.8% sparsity): same total parameters (596M). The pruned 1.7B is then left with 285M
+    attention + MLP weights, vs. the 0.6B's 440M.
+  - *Prunable-matched* (68.75%): same attention + MLP weights (440M); 751M in total.
+- **Data:** FineWeb-Edu (`sample-10BT`, first shard), tokenized with the Qwen3 tokenizer (shared by both sizes); every
+  run reads the same tokens in the same order, up to 99.9M.
+- **Training:** AdamW, short warmup then constant learning rate, 32 × 2048 = 65k tokens per step, fp32 weights with
+  bf16 compute. Masked weights and their gradients are re-zeroed every step. Two learning rates: 1e-4 and 1e-5.
+- **Controls:** dense Qwen3-0.6B and dense Qwen3-1.7B, trained on the same tokens with the same settings (10M tokens).
+- **Evaluation** at 0, 1M, 5M, 10M tokens (and 20, 30, 40, 60, 80M, end for runs that were extended): mutual k-NN and
+  CKA with dense ViT-7B at the fixed layers (eval set 0), WikiText-2 perplexity, HellaSwag zero-shot (full validation
+  set). A run was extended while alignment still rose by ≥ 0.003 per stretch, and stopped once it plateaued.
+
+![Recovery: alignment and perplexity vs. training tokens](../../figures/recover_mutual_knn.png)
+
+**Table R1. Learning rate 1e-4.** Each cell: fixed mutual k-NN with ViT-7B / WikiText-2 perplexity.
+
+| run | 0 | 1M | 10M | 40M | last (tokens) | HellaSwag 0 → last |
+|---|---|---|---|---|---|---|
+| Dense Qwen3-0.6B (control) | 0.123 / 12.7 | 0.126 / 14.4 | 0.119 / 15.8 | — | 0.119 / 15.8 (10M) | 53.8% → 49.8% |
+| Dense Qwen3-1.7B | 0.145 / 9.4 | 0.145 / 10.3 | 0.136 / 11 | — | 0.136 / 11 (10M) | 66.5% → 63.3% |
+| 1.7B pruned, total-matched (79.8%) | 0.034 / 2e+04 | 0.049 / 124 | 0.087 / 31 | 0.096 / 24.5 | 0.101 / 22.2 (80M) | 27.0% → 40.5% |
+| 1.7B pruned, prunable-matched (68.75%) | 0.045 / 487 | 0.102 / 24.1 | 0.110 / 17.9 | 0.114 / 16.2 | 0.114 / 16.2 (40M) | 29.8% → 48.8% |
+
+**Table R2. Learning rate 1e-5.**
+
+| run | 0 | 1M | 10M | 40M | last (tokens) | HellaSwag 0 → last |
+|---|---|---|---|---|---|---|
+| Dense Qwen3-0.6B (control) | 0.123 / 12.7 | 0.124 / 12.7 | 0.126 / 12.9 | — | 0.126 / 12.9 (10M) | 53.8% → 53.5% |
+| Dense Qwen3-1.7B | 0.145 / 9.4 | 0.144 / 9.39 | 0.144 / 9.49 | — | 0.144 / 9.49 (10M) | 66.5% → 66.3% |
+| 1.7B pruned, total-matched (79.8%) | 0.034 / 2e+04 | 0.035 / 963 | 0.047 / 62.5 | — | 0.047 / 62.5 (10M) | 27.1% → 29.4% |
+| 1.7B pruned, prunable-matched (68.75%) | 0.045 / 486 | 0.052 / 87.8 | 0.103 / 20.3 | 0.109 / 17.9 | 0.113 / 16.8 (100M) | 29.7% → 48.2% |
+
+**Findings**
+
+1. **No pruned model regains the dense 0.6B's alignment.** The best runs level off at 0.113–0.114 (prunable-matched,
+   both learning rates), vs. 0.123 for the original dense 0.6B and 0.119–0.126 for the 0.6B trained on the same tokens.
+   The gap (≈ 0.01) is about 2 bootstrap SEs of a cross-model difference on one eval set, so the pruned model is at
+   best on par with, and most likely slightly below, the dense model of the same size. So far, the hypothesis (the
+   pruned 1.7B recovers *higher* alignment than the dense 0.6B) is not supported.
+2. **Alignment plateaus early; perplexity keeps improving.** Prunable-matched at 1e-4 reaches 0.110 by 10M tokens and
+   0.114 by 30–40M, while perplexity keeps falling (17.9 → 16.2). Total-matched at 1e-4 plateaus at ≈ 0.10 from 60M.
+3. **Prunable-matched recovers far better than total-matched.** It starts less damaged (ppl 487 vs. 2.0e4) and
+   reaches in 1M tokens (0.102 at 1e-4) what total-matched reaches only after 60M. Matching total parameters leaves the
+   pruned 1.7B 35% fewer attention + MLP weights than the 0.6B, which is the likely reason.
+4. **Learning rate.** At 1e-4 the dense controls get worse (0.6B: 0.123 → 0.119, ppl 12.7 → 15.8; 1.7B: 0.145 →
+   0.136), so the training itself erodes alignment; at 1e-5 they are stable (0.126 and 0.144 after 10M tokens). The
+   prunable-matched model ends at the same alignment at both rates (0.114 / 0.113), so its plateau is not an
+   artefact of the higher learning rate. Total-matched barely recovers at 1e-5 (0.047 after 10M tokens).
+5. **HellaSwag recovers partway:** prunable-matched goes from 30% to 48–49% (dense 0.6B: 54%), total-matched to 40%
+   at 1e-4.
+
 ## Artifacts
 
+- `results/recover/<run>.csv` (evaluations) and `<run>_loss.csv` (training loss), `figures/recover_{mutual_knn,cka}.png`; checkpoints in `checkpoints/recover/` and features in `features_recover/` (scratch)
 - `results/phase2_cross_{llm,vit}.csv` (columns `score`, `score_fixed`; rows with `method = wanda` / `ch-wanda` are the removed WIT-calibrated Wanda and are not used), `results/phase2_drift.csv`
 - `results/phase2_{set1,set2,coco5k}_{cross_llm,cross_vit,drift}.csv` (Qwen3-14B and ViT-7B only), `results/phase2_{set1,set2,coco5k}_dense.csv`
 - `results/phase2[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)

@@ -34,7 +34,7 @@ VITS = ["dinov3-vits16", "dinov3-vits16plus", "dinov3-vitb16", "dinov3-vitl16", 
 HEADLINE = ["qwen3-14b", "dinov3-vit7b16"]
 # Full-mask memory (main's standardized_pruning keeps one bool per weight on the GPU) + 24 h jobs.
 BIG = {"qwen3-14b", "dinov3-vit7b16"}
-SLOAN_CAP = 16   # QOS allows 24 submitted; leave headroom for hand-submitted jobs  (4 slots kept free for recover.py training)
+SLOAN_CAP = 20   # QOS allows 24 submitted; leave headroom for hand-submitted jobs
 NORMAL_CAP = 20  # QOS allows 64 submitted but only 2 GPUs running per user
 MAX_TRIES = 3
 
@@ -228,7 +228,6 @@ def main():
         exp = "ALL" + (f",EXTRA=--eval-set {u['es']}" if u["kind"] == "ext" and u["es"] != "0" else "")
         if u["kind"] == "lm":
             exp += f",TASKS={u['tasks']}"
-            extra = [*extra, "--nice=10000"]  # HellaSwag yields to other work of ours (e.g. recover.py training)
         jid = sbatch(["-p", part, *extra, "-J", u["name"], f"--export={exp}", *cmd], a.dry)
         if jid:
             if not a.dry:
