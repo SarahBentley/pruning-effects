@@ -29,40 +29,41 @@ outgoing weights only, `ch-wanda` uses the L2 norm) and in the sparsity grid, wh
 ## Results
 
 **Table 1. Pruned Qwen3-14B vs. dense ViT-7B.** Dense: mutual k-NN 0.161, CKA 0.513 (fixed = max), ppl 6.38.
-Random-pruning values are the mean over 3 seeds; ppl is their median.
+Random-pruning values are the mean over 3 seeds; ppl is their median. **Bold**: max over layers exceeds the fixed-layer
+score by > 0.005 (see "Fixed layers vs. max over layers" below).
 
 | method | sparsity | mkNN max | mkNN fixed | CKA max | CKA fixed | Δ mkNN fixed | WikiText ppl |
 |---|---|---|---|---|---|---|---|
 | magnitude | 25% | 0.159 | 0.159 | 0.518 | 0.518 | −0.001 ± 0.001 | 47.6 |
 |  | 50% | 0.158 | 0.158 | 0.516 | 0.516 | −0.007 ± 0.004 | 303 |
-|  | 75% | 0.059 | 0.035 | 0.410 | 0.386 | −0.130 ± 0.003 | 1.7e6 |
-|  | 90% | 0.040 | 0.026 | 0.173 | 0.148 | −0.140 ± 0.005 | 1.2e6 |
+|  | 75% | **0.059** | **0.035** | **0.410** | **0.386** | −0.130 ± 0.003 | 1.7e6 |
+|  | 90% | **0.040** | **0.026** | **0.173** | **0.148** | −0.140 ± 0.005 | 1.2e6 |
 | Wanda-C4 | 25% | 0.161 | 0.161 | 0.513 | 0.513 | −0.001 ± 0.001 | 6.47 |
 |  | 50% | 0.155 | 0.154 | 0.491 | 0.491 | −0.008 ± 0.002 | 7.59 |
 |  | 75% | 0.080 | 0.079 | 0.333 | 0.333 | −0.084 ± 0.002 | 65.2 |
-|  | 90% | 0.037 | 0.028 | 0.168 | 0.085 | −0.136 ± 0.003 | 1882 |
-| random | 25% | 0.048 | 0.032 | 0.338 | 0.297 | −0.128 ± 0.003 | 5694 |
-|  | 50% | 0.038 | 0.023 | 0.276 | 0.185 | −0.139 ± 0.004 | 6.6e6 |
-|  | 75% | 0.037 | 0.025 | 0.178 | 0.093 | −0.140 ± 0.004 | 2.6e5 |
-|  | 90% | 0.037 | 0.028 | 0.324 | 0.189 | −0.137 ± 0.003 | 3.5e7 |
-| embeddings only | 100% | 0.040 | 0.039 | 0.403 | 0.259 | −0.123 ± 0.002 | 1.6e8 |
+|  | 90% | **0.037** | **0.028** | **0.168** | **0.085** | −0.136 ± 0.003 | 1882 |
+| random | 25% | **0.048** | **0.032** | **0.338** | **0.297** | −0.128 ± 0.003 | 5694 |
+|  | 50% | **0.038** | **0.023** | **0.276** | **0.185** | −0.139 ± 0.004 | 6.6e6 |
+|  | 75% | **0.037** | **0.025** | **0.178** | **0.093** | −0.140 ± 0.004 | 2.6e5 |
+|  | 90% | **0.037** | **0.028** | **0.324** | **0.189** | −0.137 ± 0.003 | 3.5e7 |
+| embeddings only | 100% | 0.040 | 0.039 | **0.403** | **0.259** | −0.123 ± 0.002 | 1.6e8 |
 
-**Table 2. Pruned ViT-7B vs. dense Qwen3-14B.** Dense: mutual k-NN 0.161, CKA 0.513, ImageNet 82.5%.
+**Table 2. Pruned ViT-7B vs. dense Qwen3-14B.** Dense: mutual k-NN 0.161, CKA 0.513, ImageNet 82.5%. Bold as in Table 1.
 
 | method | sparsity | mkNN max | mkNN fixed | CKA max | CKA fixed | Δ mkNN fixed | ImageNet k-NN |
 |---|---|---|---|---|---|---|---|
 | magnitude | 25% | 0.161 | 0.161 | 0.512 | 0.512 | +0.001 ± 0.001 | 82.7% |
 |  | 50% | 0.160 | 0.160 | 0.509 | 0.509 | −0.000 ± 0.001 | 82.9% |
 |  | 75% | 0.135 | 0.133 | 0.438 | 0.434 | −0.029 ± 0.003 | 73.0% |
-|  | 90% | 0.059 | 0.053 | 0.183 | 0.178 | −0.109 ± 0.003 | 8.1% |
+|  | 90% | **0.059** | **0.053** | **0.183** | **0.178** | −0.109 ± 0.003 | 8.1% |
 | Wanda-IN | 25% | 0.160 | 0.160 | 0.513 | 0.513 | +0.001 ± 0.001 | 82.6% |
 |  | 50% | 0.161 | 0.157 | 0.511 | 0.511 | −0.001 ± 0.004 | 82.7% |
 |  | 75% | 0.139 | 0.137 | 0.466 | 0.465 | −0.022 ± 0.005 | 76.8% |
-|  | 90% | 0.067 | 0.061 | 0.266 | 0.231 | −0.101 ± 0.005 | 14.1% |
-| random | 25% | 0.110 | 0.091 | 0.386 | 0.187 | −0.072 ± 0.004 | 59.3% |
-|  | 50% | 0.051 | 0.044 | 0.164 | 0.151 | −0.119 ± 0.003 | 6.1% |
-|  | 75% | 0.033 | 0.033 | 0.081 | 0.072 | −0.135 ± 0.006 | 1.5% |
-|  | 90% | 0.028 | 0.026 | 0.076 | 0.070 | −0.139 ± 0.003 | 0.6% |
+|  | 90% | **0.067** | **0.061** | **0.266** | **0.231** | −0.101 ± 0.005 | 14.1% |
+| random | 25% | **0.110** | **0.091** | **0.386** | **0.187** | −0.072 ± 0.004 | 59.3% |
+|  | 50% | **0.051** | **0.044** | **0.164** | **0.151** | −0.119 ± 0.003 | 6.1% |
+|  | 75% | 0.033 | 0.033 | **0.081** | **0.072** | −0.135 ± 0.006 | 1.5% |
+|  | 90% | 0.028 | 0.026 | **0.076** | **0.070** | −0.139 ± 0.003 | 0.6% |
 | embeddings only | 100% | 0.014 | 0.011 | 0.000 | 0.000 | −0.153 ± 0.003 | 0.1% |
 
 **Table 3. All Qwen3 sizes at 50% sparsity.** Each cell is fixed mutual k-NN vs. dense ViT-7B / WikiText ppl.
@@ -75,7 +76,8 @@ Random-pruning values are the mean over 3 seeds; ppl is their median.
 | 8B | 0.160 / 7.00 | 0.141 / 29.7 | 0.149 / 8.77 |
 | 14B | 0.161 / 6.38 | 0.158 / 303 | 0.154 / 7.59 |
 
-**Table 4. All DINOv3 sizes.** Each cell is ImageNet k-NN top-1 / max mutual k-NN vs. dense Qwen3-14B.
+**Table 4. All DINOv3 sizes.** Each cell is ImageNet k-NN top-1 / **max** mutual k-NN vs. dense Qwen3-14B. The fixed-layer
+score is lower by ≤ 0.011 in every cell (most ≤ 0.004), except ViT-7B random 25% (max 0.110, fixed 0.091).
 
 | | dense | mag 50% | Wanda-IN 50% | mag 75% | Wanda-IN 75% | random 25% |
 |---|---|---|---|---|---|---|
@@ -322,6 +324,33 @@ sparsity).
       (c = 0.05, block ≈ 0.03–0.04) for 0.6B, 1.7B and 8B and at 0.05 for 4B; only Qwen3-14B lasts (0.29). For DINOv3 it collapses at
       0.06–0.32, at or below channel random everywhere.
 
+### Fixed layers vs. max over layers
+
+Every cross-modal score is computed two ways (Setup): **max** over all layer pairs, as in Huh et al., and **fixed** at
+the layer pair that is best for the two dense models (chosen on eval set 0). For dense pairs the two are equal by
+construction. Tables 1–2 give both, and Tables 4 and 8 give max; every other table, figure and finding uses fixed.
+Over all 715 pruned configs (pruned model vs. the headline dense partner, eval set 0):
+
+- **Mutual k-NN: max ≈ fixed except for collapsed models.** Median max − fixed is 0.0004 (Qwen3) and 0.0009 (DINOv3).
+  The difference exceeds 0.005 in 196 configs and 0.02 in 57, nearly all collapsed (fixed < 0.1). In those, the max
+  falls back to early layers: e.g. Qwen3-4B channel magnitude c = 0.10 scores 0.077 at Qwen3 layer 8 but 0.037 at the
+  fixed layer 31; ViT-7B channel magnitude c = 0.5 scores 0.098 at ViT layer 29 vs. 0.068 at the fixed layer 36.
+  This is why the report uses fixed: the max of a collapsed model measures its shallow, near-embedding layers.
+- **Non-collapsed exceptions (mutual k-NN, max − fixed > 0.005):** ViT-H+ channel magnitude c = 0.15 / 0.20 / 0.25
+  (max 0.136 / 0.136 / 0.133 vs. fixed 0.130 / 0.121 / 0.106; the best ViT layer moves from 31 to 25–26),
+  ViT-7B channel random c = 0.75 (0.119 vs. 0.110), ViT-B Wanda-WIT 50% (0.131 vs. 0.125) and Qwen3-1.7B channel
+  random c = 0.10 (0.110 vs. 0.103). Here pruning moves the best-aligned layer, so fixed understates how much
+  alignment the model still has somewhere.
+- **CKA: max and fixed differ much more often.** max − fixed > 0.005 in 258 configs, > 0.02 in 177. The largest gaps
+  are collapsed configs (ViT-7B random 25%: max 0.386, fixed 0.187; ViT-7B channel magnitude c = 0.5: 0.311 vs. 0.134),
+  but non-collapsed ones differ too: ViT-7B random 20% (0.435 vs. 0.341), ViT-7B channel Wanda-WIT c = 0.5
+  (0.454 vs. 0.397), ViT-H+ channel magnitude c = 0.25 (0.401 vs. 0.326), Qwen3-4B / 8B magnitude 75% (0.406 vs. 0.341;
+  0.445 vs. 0.415), Qwen3-14B channel magnitude c = 0.15–0.25 (+0.007) and c = 0.5 (0.375 vs. 0.331).
+  Under CKA the best layer pair often moves: for pruned Qwen3 the dense ViT-7B side shifts to its last layer (39 instead
+  of 36–37); for pruned DINOv3 the dense Qwen3-14B side shifts earlier (32 instead of 36).
+- **The pruning gains discussed in findings 10–11 are fixed-layer gains**, so they are not an artefact of the layer
+  search: e.g. Qwen3-14B magnitude CKA 0.516 at 50% is the same at max and fixed (Table 1).
+
 ## Wanda with paired in-distribution calibration (WIT)
 
 Wanda-WIT calibrates both modalities on the same distribution as the alignment eval: 128 WIT pairs disjoint from the
@@ -346,7 +375,7 @@ eval pairs (captions → Qwen3, images → DINOv3). It is compared below with th
 | 90% | 0.061 / 0.230 / 13.9% | 0.061 / 0.231 / 14.1% | +0.000 ± 0.000 |
 
 **Table 8. Wanda-WIT across sizes.** Qwen3 at 50%: fixed mutual k-NN vs. dense ViT-7B / ppl.
-DINOv3: ImageNet k-NN / max mutual k-NN vs. dense Qwen3-14B.
+DINOv3: ImageNet k-NN / **max** mutual k-NN vs. dense Qwen3-14B (fixed is lower by ≤ 0.008 in every cell).
 
 | Qwen3 | 50% | | DINOv3 | 50% | 75% |
 |---|---|---|---|---|---|
