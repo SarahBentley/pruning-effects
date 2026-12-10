@@ -14,7 +14,9 @@ Tiers (a tier starts only when the one before it is complete):
      the 6 DINOv3 models, then set-0 alignment
   2  error bars: eval sets 1, 2 for the headline models (+ alignment per set)
   3  robustness: coco5k for the headline models (+ alignment)
-Dense (method none) results are reused, never rerun.
+  4  downstream task (eval_lm.py): HellaSwag (zero-shot, full validation set) for every Qwen3 config, dense included
+     (no published Qwen3-Base numbers exist)
+Dense (method none) features / ImageNet results are reused, never rerun.
 """
 import argparse
 import csv
@@ -33,7 +35,7 @@ HEADLINE = ["qwen3-14b", "dinov3-vit7b16"]
 # Full-mask memory (main's standardized_pruning keeps one bool per weight on the GPU) + 24 h jobs.
 BIG = {"qwen3-14b", "dinov3-vit7b16"}
 SLOAN_CAP = 20   # QOS allows 24 submitted; leave headroom for hand-submitted jobs
-NORMAL_CAP = 8   # QOS allows 64 submitted but only 2 GPUs running per user
+NORMAL_CAP = 20  # QOS allows 64 submitted but only 2 GPUs running per user
 MAX_TRIES = 3
 
 
@@ -85,6 +87,20 @@ def imagenet_done(model):
     return have
 
 
+def lm_done(model, task, subset):
+    have = set()
+    d = f"results/{task}/{model}"
+    for f in os.listdir(d) if os.path.isdir(d) else []:
+        with open(f"{d}/{f}") as fh:
+            for r in csv.DictReader(fh):
+                if r["subset"] == subset:
+                    have.add((r["method"], round(float(r["sparsity"]), 2), int(r["seed"])))
+    return have
+
+
+LM_TASKS = {m: "hellaswag" for m in LLMS}  # GSM8K (eval_lm.py --tasks gsm8k) is not part of the sweep
+
+
 def units():
     """All work, in priority order: dicts with name, tier, kind, model, eval set, methods, missing configs."""
     out = []
@@ -104,6 +120,17 @@ def units():
                         out.append(dict(name=f"rr-s0-imnet-{m}-{g}", tier=1, kind="imnet", model=m, es=es,
                                         methods=methods, group=g, missing=miss))
             out.append(dict(name=f"rr-s{es}-align", tier=tier, kind="align", model=None, es=es, missing=None))
+    for m in LLMS:  # tier 4
+        hs, gs = lm_done(m, "hellaswag", "full"), lm_done(m, "gsm8k", "full")
+        need = lambda c, gsm: c not in hs or (gsm and c not in gs)  # noqa: E731
+        gsm = "gsm8k" in LM_TASKS[m]
+        miss = [c for c in [("none", 0.0, 0)] if need(c, gsm)]
+        out.append(dict(name=f"rr-lm-{m}-dense", tier=4, kind="lm", model=m, es="0", methods="none",
+                        tasks=LM_TASKS[m], group="dense", missing=miss))
+        for g, (methods, cfgs) in groups(m).items():
+            miss = [c for c in cfgs if need((c[0], round(c[1], 2), c[2]), gsm)]
+            out.append(dict(name=f"rr-lm-{m}-{g}", tier=4, kind="lm", model=m, es="0", methods=methods,
+                            tasks=LM_TASKS[m], group=g, missing=miss))
     return out
 
 
@@ -145,8 +172,9 @@ def main():
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
     q = squeue()
     inq = {j["name"] for j in q}
-    n_sloan = sum(j["part"] == "ou_sloan_gpu" for j in q)
-    n_normal = sum(j["part"] == "mit_normal_gpu" for j in q)
+    # a pending job submitted to several partitions ("ou_sloan_gpu,mit_normal_gpu") counts against each one's QOS
+    n_sloan = sum("ou_sloan_gpu" in j["part"].split(",") for j in q)
+    n_normal = sum("mit_normal_gpu" in j["part"].split(",") for j in q)
     all_units = units()
 
     def done(u):
@@ -162,7 +190,7 @@ def main():
 
     report, stuck, submitted = {}, [], []
     active_tier = None
-    for t in (1, 2, 3):
+    for t in (1, 2, 3, 4):
         tu = [u for u in all_units if u["tier"] == t]
         report[t] = (sum(done(u) for u in tu), len(tu))
         if active_tier is None and report[t][0] < report[t][1]:
@@ -194,9 +222,12 @@ def main():
         if u["kind"] == "align":
             cmd = ["slurm/phase2_align.sbatch", featdir(u["es"])]
         else:
-            script = "slurm/prune_model.sbatch" if u["kind"] == "ext" else "slurm/imagenet_model.sbatch"
+            script = {"ext": "slurm/prune_model.sbatch", "imnet": "slurm/imagenet_model.sbatch",
+                      "lm": "slurm/lm_model.sbatch"}[u["kind"]]
             cmd = [script, u["model"], u["methods"]]
         exp = "ALL" + (f",EXTRA=--eval-set {u['es']}" if u["kind"] == "ext" and u["es"] != "0" else "")
+        if u["kind"] == "lm":
+            exp += f",TASKS={u['tasks']}"
         jid = sbatch(["-p", part, *extra, "-J", u["name"], f"--export={exp}", *cmd], a.dry)
         if jid:
             if not a.dry:
@@ -207,7 +238,7 @@ def main():
 
     if not a.dry:
         json.dump(state, open(STATE, "w"), indent=1)
-    names = {1: "main results", 2: "error bars (sets 1,2)", 3: "coco5k"}
+    names = {1: "main results", 2: "error bars (sets 1,2)", 3: "coco5k", 4: "hellaswag (0-shot)"}
     for t, (d, n) in report.items():
         print(f"tier {t} {names[t]:22s} {d:3d}/{n} units done")
     if active_tier:
