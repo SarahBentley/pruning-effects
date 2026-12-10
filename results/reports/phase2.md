@@ -114,13 +114,11 @@ stays in the tables and CSVs. The CKA versions (`_cka`) follow the mutual k-NN o
   dense alignment (sparsity 0) to the collapse floor (mean random-pruning score at ≥ 75% block sparsity).
   Where s½ falls outside the sampled sparsities, the tables give it as a bound ("<x"). Source:
   `results/phase2_collapse_{mutual_knn,cka}.csv`.
-- **Capability figures** (next two, DINOv3 only): alignment vs. ImageNet k-NN accuracy. Reference on every panel: the
-  dense family (black) and a linear fit of dense alignment on accuracy, extended as a dashed line.
-  **Only configs at sparsity (channel fraction c for channel pruning) 5, 10, 15, 20, 25 and 50% are shown**, so
-  the comparison is at fixed pruning levels rather than a capability cut. The Qwen3 counterpart (alignment vs.
-  1 − WikiText-2 bpb, the Huh et al. Fig. 3 relation) is not drawn, as it is hard to read; finding 10 uses its numbers.
+- **Capability (no figures):** the dense family's alignment is fitted linearly on 1 − WikiText-2 bpb (Qwen3; the
+  Huh et al. Fig. 3 relation) or on ImageNet k-NN accuracy (DINOv3), and each pruned config is compared with that
+  line at its own capability (finding 10). Configs at sparsity (channel fraction c) 5, 10, 15, 20, 25 and 50%.
   Per-config distance to the line (all configs, `shown` column): `results/phase2_capability_line_{mutual_knn,cka}.csv`.
-- **Size figures** (last four): **Pareto frontiers** of alignment vs. effective size (parameters, log x), where
+- **Size figures** (Pareto, last four): **Pareto frontiers** of alignment vs. effective size (parameters, log x), where
   effective size = non-zero parameters used for features (all parameters except `lm_head`, minus pruned weights;
   `results/param_counts.csv`). Panels: magnitude and out-of-sample Wanda (random left out). Black (solid): the dense
   family's frontier (labelled; ViT-H+ drops out because ViT-L, smaller, aligns better). Dotted (grey
@@ -168,8 +166,6 @@ the first pruned point x.
 | channel Wanda-WIT (paired) | 0.29 | 0.42 | 0.20 | 0.27 | 0.56 | 0.51 |
 | channel random | 0.15 | 0.25 | 0.24 | 0.26 | 0.44 | 0.49 |
 
-![DINOv3 capability, unstructured](../../figures/phase2_capability_vit_mutual_knn.png)
-![DINOv3 capability, channel](../../figures/phase2_capability_vit_channel_mutual_knn.png)
 ![Qwen3 Pareto, unstructured](../../figures/phase2_frontier_llm_mutual_knn.png)
 ![Qwen3 Pareto, channel](../../figures/phase2_frontier_llm_channel_mutual_knn.png)
 ![DINOv3 Pareto, unstructured](../../figures/phase2_frontier_vit_mutual_knn.png)
@@ -182,8 +178,6 @@ the first pruned point x.
 ![Qwen3 sparsity, channel (CKA)](../../figures/phase2_sparsity_llm_channel_cka.png)
 ![DINOv3 sparsity, unstructured (CKA)](../../figures/phase2_sparsity_vit_cka.png)
 ![DINOv3 sparsity, channel (CKA)](../../figures/phase2_sparsity_vit_channel_cka.png)
-![DINOv3 capability, unstructured (CKA)](../../figures/phase2_capability_vit_cka.png)
-![DINOv3 capability, channel (CKA)](../../figures/phase2_capability_vit_channel_cka.png)
 ![Qwen3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_llm_cka.png)
 ![Qwen3 Pareto, channel (CKA)](../../figures/phase2_frontier_llm_channel_cka.png)
 ![DINOv3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_vit_cka.png)
@@ -493,7 +487,7 @@ set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual 
 - `results/phase2[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)
 - `results/phase2_cross_llm_k{5,20}.csv`
 - `results/imagenet/<model>/<method>.csv`
-- `figures/phase2_{sparsity,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_capability_vit[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
+- `figures/phase2_{sparsity,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
 - `results/phase2_capability_line_{mutual_knn,cka}.csv`, `results/phase2_collapse_{mutual_knn,cka}.csv`
 - `results/phase2_frontier_{mutual_knn,cka}.csv`, `results/param_counts.csv` (`param_counts.py`)
 - Jobs: `slurm/manage.py` (extraction, ImageNet, alignment), `slurm/phase2_extras.sbatch` (dense pairs on sets 1/2/coco5k, embeddings-only, k = 5/20)
