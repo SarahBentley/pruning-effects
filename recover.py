@@ -151,9 +151,14 @@ def save():
 
 # --- training ----------------------------------------------------------------------------------------------
 data = np.memmap(args.data, dtype=np.uint32, mode="r")
-eval_at = sorted(float(x) for x in args.eval_at.split(","))
-pending = [t for t in eval_at if t >= state["tokens_seen"] and not (args.resume and t == state["tokens_seen"])]
 per_step = args.batch * args.seq_len
+max_tokens = (len(data) // per_step) * per_step  # whole steps the data file allows
+if args.tokens > max_tokens:
+    print(f"--tokens {args.tokens / 1e6:.2f}M is past the data ({len(data) / 1e6:.2f}M tokens): "
+          f"stopping at {max_tokens / 1e6:.2f}M", flush=True)
+    args.tokens = max_tokens
+eval_at = sorted({min(float(x), args.tokens) for x in args.eval_at.split(",")})
+pending = [t for t in eval_at if t >= state["tokens_seen"] and not (args.resume and t == state["tokens_seen"])]
 assert args.batch % args.micro == 0
 model.gradient_checkpointing_enable()
 model.config.use_cache = False
