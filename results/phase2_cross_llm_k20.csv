@@ -1,0 +1,4 @@
+metric,score,pairing,layer_x,layer_y,topk,score_fixed,layer_x_fixed,layer_y_fixed,model_x,method_x,sparsity_x,seed_x,achieved_sparsity_x,lm_loss_x,wikitext_ppl_x,wikitext_bpb_x,nonfinite_frac_x,eval_set_x,model_y,method_y,sparsity_y,seed_y,achieved_sparsity_y,lm_loss_y,wikitext_ppl_y,wikitext_bpb_y,nonfinite_frac_y,eval_set_y
+mutual_knn,0.183349609375,max,32,36,20,0.181640625,35,36,qwen3-14b,none,0.0,0,4.838761829194568e-07,4.053961753845215,6.382107229471013,0.6169457178936285,,,dinov3-vit7b16,none,0.0,0,0.0,,,,,
+mutual_knn,0.17783203721046448,max,32,36,20,0.17656250298023224,35,36,qwen3-14b,magnitude,0.5,0,0.5,8.28805160522461,303.4959340144773,1.9023874417330502,0.0,0.0,dinov3-vit7b16,none,0.0,0,0.0,,,,,
+mutual_knn,0.17690430581569672,max,33,36,20,0.17573241889476776,35,36,qwen3-14b,wanda-c4,0.5,0,0.5,4.380852699279785,7.593437202385482,0.6747912191992134,0.0,0.0,dinov3-vit7b16,none,0.0,0,0.0,,,,,

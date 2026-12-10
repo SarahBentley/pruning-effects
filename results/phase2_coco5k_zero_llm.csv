@@ -1,0 +1,13 @@
+metric,score,pairing,layer_x,layer_y,topk,score_fixed,layer_x_fixed,layer_y_fixed,model_x,method_x,sparsity_x,seed_x,achieved_sparsity_x,lm_loss_x,wikitext_ppl_x,wikitext_bpb_x,nonfinite_frac_x,eval_set_x,model_y,method_y,sparsity_y,seed_y,achieved_sparsity_y,lm_loss_y,wikitext_ppl_y,wikitext_bpb_y,nonfinite_frac_y,eval_set_y
+mutual_knn,0.0851999968290329,max,40,35,10.0,0.06995999813079834,35,36,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vit7b16,none,0.0,0,0.0,,,,0.0,coco5k
+cka,0.3257354199886322,max,40,35,,0.24367265403270721,36,37,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vit7b16,none,0.0,0,0.0,,,,0.0,coco5k
+mutual_knn,0.08178000152111053,max,40,11,10.0,0.05023999884724617,32,10,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vitb16,none,0.0,0,0.0,,,,0.0,coco5k
+cka,0.27633246779441833,max,40,11,,0.21416403353214264,36,11,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vitb16,none,0.0,0,0.0,,,,0.0,coco5k
+mutual_knn,0.08027999848127365,max,40,31,10.0,0.06579999625682831,34,31,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vith16plus,none,0.0,0,0.0,,,,0.0,coco5k
+cka,0.2853429913520813,max,40,30,,0.21524862945079803,36,31,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vith16plus,none,0.0,0,0.0,,,,0.0,coco5k
+mutual_knn,0.0849199965596199,max,40,23,10.0,0.05215999856591225,32,21,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vitl16,none,0.0,0,0.0,,,,0.0,coco5k
+cka,0.28756603598594666,max,40,22,,0.2199559211730957,36,23,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vitl16,none,0.0,0,0.0,,,,0.0,coco5k
+mutual_knn,0.0738999992609024,max,40,11,10.0,0.06181999668478966,32,11,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vits16,none,0.0,0,0.0,,,,0.0,coco5k
+cka,0.24628452956676483,max,40,11,,0.19535470008850098,36,11,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vits16,none,0.0,0,0.0,,,,0.0,coco5k
+mutual_knn,0.07515999674797058,max,40,11,10.0,0.061799999326467514,35,11,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vits16plus,none,0.0,0,0.0,,,,0.0,coco5k
+cka,0.2492213398218155,max,40,11,,0.19625574350357056,36,11,qwen3-14b,zero,1.0,0,1.0,18.94478416442871,,,0.0,coco5k,dinov3-vits16plus,none,0.0,0,0.0,,,,0.0,coco5k

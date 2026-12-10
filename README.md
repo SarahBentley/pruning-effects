@@ -12,16 +12,17 @@ Part of the 6.5940 final project (representational-similarity branch).
 | file | what it does |
 |---|---|
 | `metrics.py` | mutual k-NN, CKA, outlier clamping, max over layer pairs. Re-implements the conventions of [platonic-rep](https://github.com/minyoungg/platonic-rep); verified to match its scores exactly |
-| `prune.py` | one-shot random / magnitude / Wanda pruning of `nn.Linear` weights (per layer, LM head excluded) |
+| `standardized_pruning.py` | the shared pruning library, verbatim from `main` (unstructured and MLP-channel methods) |
+| `prune.py` | wraps `standardized_pruning.prune` for this branch: method names, calibration data, achieved-sparsity report |
 | `models.py` | model registry, loading, layerwise pooled features (LLM: mean over tokens; ViT: CLS per block) |
 | `extract.py` | prune a model and cache features → `features/<model>/<method>_s<sparsity>_seed<seed>.pt` |
 | `evals.py` | WikiText-2 perplexity + bits-per-byte (LLMs), run inside `extract.py` |
 | `align.py` | score feature files against each other → appends to `results/alignment.csv` (`--overwrite` to replace) |
 | `calib.py` | Wanda calibration batches: WIT (`wanda`) or C4 (`wanda-c4`, as in Sun et al.) |
-| `eval_imagenet.py` | ImageNet k-NN top-1 for (pruned) vision models → `results/imagenet/<model>.csv` |
-| `plot_phase2.py` | phase-2 figures: pruned models on the dense alignment–performance curve; alignment vs. sparsity |
+| `eval_imagenet.py` | ImageNet k-NN top-1 for (pruned) vision models → `results/imagenet/<model>/<method>.csv` |
+| `plot_phase2_sizes.py` | phase-2 figures (sparsity, capability, Pareto) and derived CSVs (collapse, capability line, frontier) |
 | `plot_phase1.py` | phase-1 figure: alignment vs. LM score (Huh et al. Fig. 3) + LLM×ViT grid |
-| `slurm/` | job scripts (`extract`, `align`) + launchers (`phase1.sh`, `sweep.sh`) |
+| `slurm/` | job scripts + launchers; `manage.py` is the phase-2 job manager (idempotent, resubmits failures) |
 | `methods/decisions.md` | ranked log of implementation choices not fixed by the proposal |
 
 ## Setup (Engaging)
@@ -51,9 +52,16 @@ python plot_phase1.py --metric mutual_knn && python plot_phase1.py --metric cka
 ## Phase 2: pruned models
 
 ```bash
-bash slurm/phase2.sh     # 1 job per model (all configs) + wanda-c4 for LLMs, then 1 alignment job
-python plot_phase2.py && python plot_phase2.py --metric cka
+python slurm/manage.py --dry  # status of every extraction / ImageNet / alignment unit
+python slurm/manage.py        # submit whatever is missing (run repeatedly until it prints ALL DONE)
+sbatch slurm/phase2_extras.sbatch   # embeddings-only baseline, dense pairs on sets 1/2/coco5k, k = 5/20 check
+python plot_phase2_sizes.py && python plot_phase2_sizes.py --metric cka
 ```
+
+Configs per model (98): magnitude, Wanda (WIT, plus C4 for Qwen3 / ImageNet for DINOv3), random (3 seeds), and the
+MLP-channel versions of each, at sparsity 5, 10, 15, 20, 25, 50, 75, 90%, plus `zero` and `ch-zero`. Eval set 0 for
+all 11 models; sets 1/2 (error bars) and COCO-5k (robustness) for Qwen3-14B and DINOv3 ViT-7B. Write-up:
+`results/reports/phase2.md`. Pre-standardization results: `results_legacy/`.
 
 Outputs: `results/phase2_cross_llm.csv` (pruned Qwen3 vs. dense DINOv3), `phase2_cross_vit.csv`
 (pruned DINOv3 vs. dense Qwen3), and `phase2_drift.csv` (pruned vs. its own dense model, matched layers).
@@ -82,5 +90,5 @@ captions, so collapse at high sparsity is visible next to the alignment scores.
 
 - Wanda calibration: 128 captions/images from `wit_4096` that are not in the eval set,
   with norms collected in one pass through the dense model (not layer-by-layer).
-- Channel (structured) pruning: not yet implemented.
-- Vision models have no task metric yet (e.g. ImageNet k-NN accuracy).
+- Vision capability: ImageNet k-NN top-1 (`eval_imagenet.py`).
+- HellaSwag (transfer task for pruned LLMs): not yet implemented.
