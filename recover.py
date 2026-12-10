@@ -136,6 +136,19 @@ def evaluate(tokens_seen):
           f"HellaSwag {row.get('hellaswag_acc_norm', float('nan')):.4f} ({time.time() - t0:.0f}s)", flush=True)
 
 
+def save():
+    """Weights (fp32) + data position, so a run killed later (e.g. by a time limit) can --resume from here."""
+    if masks:
+        assert all(((w != 0) <= m).all() for w, m in masks.items()), "mask violated"
+    os.makedirs(ckpt_dir, exist_ok=True)
+    torch.save(model.state_dict(), f"{ckpt_dir}/model.pt.tmp")
+    os.replace(f"{ckpt_dir}/model.pt.tmp", f"{ckpt_dir}/model.pt")
+    with open(f"{ckpt_dir}/state.json.tmp", "w") as fh:
+        json.dump(state, fh)
+    os.replace(f"{ckpt_dir}/state.json.tmp", f"{ckpt_dir}/state.json")
+    print(f"saved {ckpt_dir} at {state['tokens_seen'] / 1e6:.1f}M tokens", flush=True)
+
+
 # --- training ----------------------------------------------------------------------------------------------
 data = np.memmap(args.data, dtype=np.uint32, mode="r")
 eval_at = sorted(float(x) for x in args.eval_at.split(","))
@@ -155,6 +168,8 @@ while True:
         evaluate(state["tokens_seen"])
         model.train()
         pending.pop(0)
+        if state["tokens_seen"] > 0 and state["tokens_seen"] < args.tokens:
+            save()  # checkpoint at every eval point (the final one is saved after the loop)
     if state["tokens_seen"] >= args.tokens:
         break
     model.train()
@@ -186,10 +201,4 @@ while True:
         print(f"{state['tokens_seen'] / 1e6:.2f}M tokens  loss {tot:.4f}  |g| {gn:.2f}  "
               f"{state['tokens_seen'] / (time.time() - t0):.0f} tok/s", flush=True)
 
-if masks:
-    assert all(((w != 0) <= m).all() for w, m in masks.items()), "mask violated"
-os.makedirs(ckpt_dir, exist_ok=True)
-torch.save(model.state_dict(), f"{ckpt_dir}/model.pt.tmp")
-os.replace(f"{ckpt_dir}/model.pt.tmp", f"{ckpt_dir}/model.pt")
-json.dump(state, open(f"{ckpt_dir}/state.json", "w"))
-print(f"saved {ckpt_dir} at {state['tokens_seen'] / 1e6:.1f}M tokens", flush=True)
+save()
