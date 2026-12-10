@@ -42,9 +42,9 @@ MAX_TRIES = 3
 def groups(model):
     x = "c4" if model.startswith("qwen3") else "in"
     return {  # group -> (methods passed to the sbatch script, configs it produces)
-        "unst": (f"magnitude wanda wanda-{x}", [(m, s, 0) for m in ("magnitude", "wanda", f"wanda-{x}") for s in SP]),
-        "chan": (f"ch-magnitude ch-wanda ch-wanda-{x}",
-                 [(m, s, 0) for m in ("ch-magnitude", "ch-wanda", f"ch-wanda-{x}") for s in SP]),
+        "unst": (f"magnitude wanda-{x}", [(m, s, 0) for m in ("magnitude", f"wanda-{x}") for s in SP]),
+        "chan": (f"ch-magnitude ch-wanda-{x}",
+                 [(m, s, 0) for m in ("ch-magnitude", f"ch-wanda-{x}") for s in SP]),
         "rand": ("random", [("random", s, k) for k in (0, 1, 2) for s in SP]),
         "chrand": ("ch-random zero ch-zero",
                    [("ch-random", s, k) for k in (0, 1, 2) for s in SP] + [("zero", 1.0, 0), ("ch-zero", 1.0, 0)]),

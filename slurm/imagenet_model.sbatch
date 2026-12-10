@@ -1,6 +1,6 @@
 #!/bin/bash -l
 # ImageNet k-NN top-1 for one DINOv3 model over pruning configs, sequentially.
-#   sbatch slurm/imagenet_model.sbatch dinov3-vitb16                  # none, magnitude, wanda, random (3 seeds)
+#   sbatch slurm/imagenet_model.sbatch dinov3-vitb16                  # none, magnitude, wanda-in, random (3 seeds)
 #   sbatch slurm/imagenet_model.sbatch dinov3-vit7b16 "random"        # only the listed methods
 # Sparsity list via the SPARSITIES env var (default: the shared grid in pruning_spec.md,
 #   "0.05 0.10 0.15 0.20 0.25 0.50 0.75 0.90"; the dense model is method none).
@@ -20,7 +20,7 @@ export HF_HOME=${HF_HOME:-$HOME/orcd/pool/hf}
 cd "$SLURM_SUBMIT_DIR"
 
 model=$1
-methods=${2:-"none magnitude wanda random"}
+methods=${2:-"none magnitude wanda-in random"}
 fail=0
 run() { echo "=== $model $*"; python eval_imagenet.py --model "$model" "$@" || { echo "FAILED: $model $*"; fail=1; }; }
 for method in $methods; do

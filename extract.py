@@ -1,6 +1,6 @@
 """Load a model, prune it, and cache layerwise features on the WIT image-caption pairs.
 
-    python extract.py --model qwen3-0.6b --method wanda --sparsity 0.5
+    python extract.py --model qwen3-0.6b --method wanda-c4 --sparsity 0.5
     -> features/qwen3-0.6b/wanda_s0.50_seed0.pt
 """
 import argparse
@@ -24,7 +24,7 @@ p.add_argument("--seed", type=int, default=0)
 p.add_argument("--n", type=int, default=1024, help="number of eval pairs")
 p.add_argument("--batch-size", type=int, default=16)
 p.add_argument("--revision", default="wit_1024", help="minhuh/prh eval subset")
-p.add_argument("--calib-revision", default="wit_4096", help="wanda calibration source")
+p.add_argument("--calib-revision", default="wit_4096", help="WIT split eval sets 1/2 are drawn from")
 p.add_argument("--n-calib", type=int, default=128)
 p.add_argument("--eval-set", default="0",
                help="0 = wit_1024; 1, 2 = disjoint sets from wit_4096 (calib.eval_set), for eval-set error bars; "

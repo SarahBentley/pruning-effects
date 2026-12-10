@@ -70,7 +70,7 @@ Each entry: the decision, the alternatives considered, and why.
    pruned DINOv3 vs. dense Qwen3-14B. The x-axis is WikiText-2 bits-per-byte (log scale) so pruned points sit on the same
    axis as the dense Fig.-3-style curve. Other partners are in the CSVs. Random pruning is averaged over its 3 seeds,
    with the min–max range shaded.
-12. **`wanda-c4` added as a separate method; WIT-calibrated `wanda` is kept.** C4 calibration follows the Wanda
+12. **`wanda-c4` added as a separate method; WIT-calibrated `wanda` is kept** (removed 2026-12-10, see 21). C4 calibration follows the Wanda
    reference: 128 random 2048-token windows from `en/c4-train.00000-of-01024`, seed 0, LLMs only. Keeping both
    lets us see whether the calibration data, not the method, drives Wanda's results.
    **Vision analogue `wanda-in` (added 2026-11-30, your request; details mine):** 128 ImageNet-1k train images sampled
@@ -98,6 +98,11 @@ Each entry: the decision, the alternatives considered, and why.
    results are final.
 20. **Work is committed on branch `prh-replication`, not `main`.** Phase 1 is pushed there, so it can be merged
    via PR.
+21. **Wanda calibrated on WIT (`wanda`, `ch-wanda`) removed (2026-12-10, your request).** Wanda is calibrated out of
+   sample only: C4 for Qwen3 (`wanda-c4`, `ch-wanda-c4`), ImageNet train images for DINOv3 (`wanda-in`,
+   `ch-wanda-in`). The method names are gone from `prune.py` / `calib.py`, the job scripts and the report; old rows in
+   the result CSVs and old feature files are ignored by the plotting scripts. Eval sets 1–2 still exclude the 128 WIT
+   items that were used for calibration, so they are unchanged.
 
 ## Already in the scaffold (before 2026-11-27), not specified in the proposal
 
@@ -115,7 +120,7 @@ Recorded so they show up in the write-up. Ranked the same way. Any of these can 
    Embeddings, norms and the ViT patch conv stay dense, so total-parameter sparsity is lower than the nominal level.
 5. **Wanda uses activation norms from one pass through the dense model**, not layer by layer through the
    partially pruned model as the reference does. This is likely fine at 50% sparsity but may differ at 75–90%.
-6. **Wanda calibration data is WIT captions/images** (128 from `wit_4096`, disjoint from the eval set),
+6. **Wanda calibration data is WIT captions/images** (superseded: decision 12, then 21) (128 from `wit_4096`, disjoint from the eval set),
    not C4 as in Sun et al. It is in-distribution for the eval set, which may make Wanda look better.
    **Flagged 2026-11-27:** for LLMs this is about 128 short captions (on the order of a few thousand tokens), vs.
    Sun et al.'s 128 × 2048 = 262k C4 tokens, so the activation norms are much noisier than in the paper. In the

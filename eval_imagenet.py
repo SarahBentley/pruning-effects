@@ -1,6 +1,6 @@
 """ImageNet k-NN top-1 accuracy for (pruned) vision models -> appends to results/imagenet/<model>/<method>.csv.
 
-    python eval_imagenet.py --model dinov3-vitb16 --method wanda --sparsity 0.5
+    python eval_imagenet.py --model dinov3-vitb16 --method wanda-in --sparsity 0.5
 
 Protocol (DINO, Caron et al. 2021): final-layer CLS token (after the last norm), L2-normalized,
 cosine k-NN with k=20 and temperature-weighted voting (T=0.07).

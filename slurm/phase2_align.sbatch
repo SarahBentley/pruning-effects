@@ -21,7 +21,7 @@ cd "$SLURM_SUBMIT_DIR"
 shopt -s nullglob
 F=${1:-features}
 tag=${F#features}; tag=${tag:+_${tag#_}}   # features -> "", features_set1 -> _set1, features_coco5k -> _coco5k
-pruned() { local fs=($F/$1/{magnitude,wanda,wanda-c4,wanda-in,random,ch-*}_*.pt); printf "%s\n" "${fs[@]}"; }  # nullglob: no match -> nothing (bare ls would list cwd)
+pruned() { local fs=($F/$1/{magnitude,wanda-c4,wanda-in,random,ch-*}_*.pt); printf "%s\n" "${fs[@]}"; }  # nullglob: no match -> nothing (bare ls would list cwd)
 fail=0
 
 cross() {  # cross <pruned family glob> <dense family glob> <out name>

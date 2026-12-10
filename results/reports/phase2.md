@@ -5,7 +5,7 @@ Does one-shot pruning preserve a model's alignment with the dense model of the o
 All pruned results below come from the standardized pruning library (`standardized_pruning.py`, verbatim from `main`,
 wrapped by `prune.py`), rerun in December 2026. Pre-standardization results are in `results_legacy/`. Unstructured
 results agree with them to rounding. The changes are in channel pruning (`ch-magnitude` now scores a channel by its
-outgoing weights only, `ch-wanda` uses the L2 norm) and in the sparsity grid, which now includes 5–20% for every method.
+outgoing weights only, channel Wanda uses the L2 norm) and in the sparsity grid, which now includes 5–20% for every method.
 
 ## Setup
 
@@ -14,9 +14,7 @@ outgoing weights only, `ch-wanda` uses the L2 norm) and in the sparsity grid, wh
     - magnitude;
     - **Wanda with out-of-sample calibration:** C4 text for Qwen3 (**Wanda-C4**), ImageNet images for DINOv3 (**Wanda-IN**);
     - random (seeds 0–2).
-  - **Separately:** Wanda with *paired, in-distribution* calibration on WIT (**Wanda-WIT**): WIT captions for Qwen3, WIT
-    images for DINOv3, from pairs disjoint from the eval set. It is in-distribution for both modalities' alignment eval.
-  - **MLP channel pruning** (structured): the channel versions of all four (section below).
+  - **MLP channel pruning** (structured): the channel versions of all three (section below).
   - Sparsities: 5 / 10 / 15 / 20 / 25 / 50 / 75 / 90%. All 11 phase-1 models are pruned.
 - **Comparison.** One side is pruned and the other is dense: a pruned Qwen3 vs. a dense DINOv3, and vice versa.
   The headline pairs are Qwen3-14B and DINOv3 ViT-7B. The metric is mutual k-NN (k = 10) and linear CKA on WIT, as in phase 1.
@@ -35,12 +33,12 @@ score by > 0.005 (see "Fixed layers vs. max over layers" below).
 | method | sparsity | mkNN max | mkNN fixed | CKA max | CKA fixed | Δ mkNN fixed | WikiText ppl |
 |---|---|---|---|---|---|---|---|
 | magnitude | 25% | 0.159 | 0.159 | 0.518 | 0.518 | −0.001 ± 0.001 | 47.6 |
-|  | 50% | 0.158 | 0.158 | 0.516 | 0.516 | −0.007 ± 0.004 | 303 |
+|  | 50% | 0.158 | 0.158 | 0.516 | 0.516 | −0.007 ± 0.004 |
 |  | 75% | **0.059** | **0.035** | **0.410** | **0.386** | −0.130 ± 0.003 | 1.7e6 |
 |  | 90% | **0.040** | **0.026** | **0.173** | **0.148** | −0.140 ± 0.005 | 1.2e6 |
 | Wanda-C4 | 25% | 0.161 | 0.161 | 0.513 | 0.513 | −0.001 ± 0.001 | 6.47 |
-|  | 50% | 0.155 | 0.154 | 0.491 | 0.491 | −0.008 ± 0.002 | 7.59 |
-|  | 75% | 0.080 | 0.079 | 0.333 | 0.333 | −0.084 ± 0.002 | 65.2 |
+|  | 50% | 0.155 | 0.154 | 0.491 | 0.491 | −0.008 ± 0.002 |
+|  | 75% | 0.080 | 0.079 | 0.333 | 0.333 | −0.084 ± 0.002 |
 |  | 90% | **0.037** | **0.028** | **0.168** | **0.085** | −0.136 ± 0.003 | 1882 |
 | random | 25% | **0.048** | **0.032** | **0.338** | **0.297** | −0.128 ± 0.003 | 5694 |
 |  | 50% | **0.038** | **0.023** | **0.276** | **0.185** | −0.139 ± 0.004 | 6.6e6 |
@@ -53,17 +51,17 @@ score by > 0.005 (see "Fixed layers vs. max over layers" below).
 | method | sparsity | mkNN max | mkNN fixed | CKA max | CKA fixed | Δ mkNN fixed | ImageNet k-NN |
 |---|---|---|---|---|---|---|---|
 | magnitude | 25% | 0.161 | 0.161 | 0.512 | 0.512 | +0.001 ± 0.001 | 82.7% |
-|  | 50% | 0.160 | 0.160 | 0.509 | 0.509 | −0.000 ± 0.001 | 82.9% |
-|  | 75% | 0.135 | 0.133 | 0.438 | 0.434 | −0.029 ± 0.003 | 73.0% |
+|  | 50% | 0.160 | 0.160 | 0.509 | 0.509 | −0.000 ± 0.001 |
+|  | 75% | 0.135 | 0.133 | 0.438 | 0.434 | −0.029 ± 0.003 |
 |  | 90% | **0.059** | **0.053** | **0.183** | **0.178** | −0.109 ± 0.003 | 8.1% |
 | Wanda-IN | 25% | 0.160 | 0.160 | 0.513 | 0.513 | +0.001 ± 0.001 | 82.6% |
-|  | 50% | 0.161 | 0.157 | 0.511 | 0.511 | −0.001 ± 0.004 | 82.7% |
-|  | 75% | 0.139 | 0.137 | 0.466 | 0.465 | −0.022 ± 0.005 | 76.8% |
+|  | 50% | 0.161 | 0.157 | 0.511 | 0.511 | −0.001 ± 0.004 |
+|  | 75% | 0.139 | 0.137 | 0.466 | 0.465 | −0.022 ± 0.005 |
 |  | 90% | **0.067** | **0.061** | **0.266** | **0.231** | −0.101 ± 0.005 | 14.1% |
 | random | 25% | **0.110** | **0.091** | **0.386** | **0.187** | −0.072 ± 0.004 | 59.3% |
 |  | 50% | **0.051** | **0.044** | **0.164** | **0.151** | −0.119 ± 0.003 | 6.1% |
-|  | 75% | 0.033 | 0.033 | **0.081** | **0.072** | −0.135 ± 0.006 | 1.5% |
-|  | 90% | 0.028 | 0.026 | **0.076** | **0.070** | −0.139 ± 0.003 | 0.6% |
+|  | 75% | 0.033 | 0.033 | **0.081** | **0.072** | −0.135 ± 0.006 |
+|  | 90% | 0.028 | 0.026 | **0.076** | **0.070** | −0.139 ± 0.003 |
 | embeddings only | 100% | 0.014 | 0.011 | 0.000 | 0.000 | −0.153 ± 0.003 | 0.1% |
 
 **Table 3. All Qwen3 sizes at 50% sparsity.** Each cell is fixed mutual k-NN vs. dense ViT-7B / WikiText ppl.
@@ -108,8 +106,7 @@ Eval set 0. Random-pruning values are the mean over 3 seeds. Source: `results/ph
 **Figures.** Every pruned model of every size, coloured by size; each pruned Qwen3 vs. dense ViT-7B and each pruned
 DINOv3 vs. dense Qwen3-14B (fixed layers, eval set 0). Each figure type comes in two files: unstructured pruning
 (`..._{llm,vit}_<metric>.png`) and MLP channel pruning (`..._{llm,vit}_channel_<metric>.png`); panels magnitude /
-out-of-sample Wanda (C4 or IN) / random. Wanda-WIT (paired) is not drawn (it is covered in its own section below) but
-stays in the tables and CSVs. The CKA versions (`_cka`) follow the mutual k-NN ones below.
+out-of-sample Wanda (C4 or IN) / random. The CKA versions (`_cka`) follow the mutual k-NN ones below.
 - **Sparsity figures** (first four): alignment vs. block-weight sparsity, every config (collapsed ones included).
   One line per pruned size, connecting its configs in order of sparsity, starting from the dense model at sparsity 0.
   The collapse sparsity s½ in Tables C1–C2 is not drawn: it is the midpoint of a sigmoid fitted per size from the
@@ -148,11 +145,9 @@ the first pruned point x.
 |---|---|---|---|---|---|
 | magnitude | 0.41 | 0.50 | 0.51 | 0.58 | 0.65 |
 | Wanda-C4 | 0.56 | 0.58 | 0.62 | 0.68 | 0.73 |
-| Wanda-WIT (paired) | 0.58 | 0.61 | 0.69 | 0.72 | 0.76 |
 | random | 0.09 | 0.09 | 0.12 | 0.12 | 0.15 |
 | channel magnitude | <0.03 | <0.04 | 0.05 | <0.04 | 0.29 |
 | channel Wanda-C4 | 0.20 | 0.32 | 0.38 | 0.41 | 0.51 |
-| channel Wanda-WIT (paired) | 0.37 | 0.43 | 0.58 | 0.61 | 0.69 |
 | channel random | 0.18 | 0.17 | 0.24 | 0.27 | 0.32 |
 
 **Table C2. Collapse sparsity s½, DINOv3 vs. dense Qwen3-14B, mutual k-NN.**
@@ -161,11 +156,9 @@ the first pruned point x.
 |---|---|---|---|---|---|---|
 | magnitude | 0.53 | 0.60 | 0.42 | 0.65 | 0.73 | 0.82 |
 | Wanda-IN | 0.64 | 0.65 | 0.66 | 0.69 | 0.80 | 0.83 |
-| Wanda-WIT (paired) | 0.61 | 0.66 | 0.66 | 0.68 | 0.81 | 0.84 |
 | random | 0.07 | 0.12 | 0.12 | 0.15 | 0.20 | 0.25 |
 | channel magnitude | 0.07 | 0.12 | 0.06 | 0.15 | 0.32 | 0.26 |
 | channel Wanda-IN | 0.28 | 0.34 | 0.22 | 0.27 | 0.50 | 0.48 |
-| channel Wanda-WIT (paired) | 0.29 | 0.42 | 0.20 | 0.27 | 0.56 | 0.51 |
 | channel random | 0.15 | 0.25 | 0.24 | 0.26 | 0.44 | 0.49 |
 
 ![Qwen3 Pareto, unstructured](../../figures/phase2_frontier_llm_mutual_knn.png)
@@ -246,21 +239,20 @@ sparsity).
 10. **At 5–50% sparsity, pruned LLMs sit on or slightly above the dense scaling line; pruned ViTs sit on it**
     (dense linear fit of alignment on 1 − bpb or on ImageNet accuracy; 5, 10, 15, 20, 25 and 50% configs, every method;
     `results/phase2_capability_line_*.csv`).
-    - Within the dense capability range (bpb 0.617–0.845), 90/111 pruned Qwen3 configs lie above the dense fit (median
-      +0.002; largest: Qwen3-8B channel Wanda-WIT 25% +0.029, Qwen3-4B / 8B channel Wanda-WIT 20% +0.024 / +0.023,
-      Qwen3-14B magnitude 15% +0.020). Wanda-C4 tracks the line (15/23 above, median +0.001). The 5–20% configs
-      alone: 72/90 above, median +0.002, i.e. light pruning moves a model along the dense line, slightly above it.
+    - Within the dense capability range (bpb 0.617–0.845), 57/72 pruned Qwen3 configs lie above the dense fit (median
+      +0.002; largest: Qwen3-14B magnitude 15% +0.020, Qwen3-8B / 4B magnitude 25% +0.015 / +0.012). Wanda-C4 tracks
+      the line (15/23 above, median +0.001). The 5–20% configs alone: 47/60 above, median +0.002, i.e. light pruning
+      moves a model along the dense line, slightly above it.
     - Magnitude is above the line in 15/16 in-range configs (median +0.005), and the 25–50% ones lie far to its left:
       Qwen3-14B keeps 0.159 at bpb 1.29 (25%) and 0.158 at 1.90 (50%), i.e. dense-level alignment at 2–3× the dense
-      bpb (finding 2). Channel Wanda-WIT is above in 15/16 (e.g. Qwen3-14B at c = 0.5: 0.159 at bpb 0.96, vs. dense
-      Qwen3-0.6B 0.123 at bpb 0.845).
-    - DINOv3: within the dense range (68.7–82.6% ImageNet), 82/139 configs lie above the fit, median +0.001.
-      Magnitude, Wanda-IN and Wanda-WIT sit on the line (median +0.001 to +0.002); channel Wanda-IN slightly below
+      bpb (finding 2).
+    - DINOv3: within the dense range (68.7–82.6% ImageNet), 54/100 configs lie above the fit, median +0.001.
+      Magnitude and Wanda-IN sit on the line (median +0.002 / +0.001); channel Wanda-IN slightly below
       (8/20, −0.002). Below the dense range the line is an extrapolation (it reaches 0.02 at ≈ 37% accuracy) and the
       low-accuracy configs sit above it. No vision counterpart of finding 2.
     - Collapsed configs (random; channel magnitude for Qwen3) sit above the extended line only because alignment
       bottoms out at the collapse floor (≈ 0.02–0.04; finding 6) while the line goes negative.
-    - CKA: within the dense range, Qwen3 95/111 above the line (median +0.011); DINOv3 55/139 (median −0.006), so
+    - CKA: within the dense range, Qwen3 62/72 above the line (median +0.014); DINOv3 39/100 (median −0.007), so
       under CKA pruned ViTs fall slightly below the dense line.
 11. **The pruned Pareto frontier matches the dense one but does not beat it by more than eval-set noise** (size
     figures). Gap = best pruned alignment at or below each dense model's size − that dense model's alignment, over
@@ -270,11 +262,9 @@ sparsity).
     |---|---|---|
     | magnitude | −0.000 to +0.003 | −0.001 to +0.011 |
     | out-of-sample Wanda (C4 / IN) | −0.000 to +0.001 | −0.000 to +0.010 |
-    | Wanda-WIT (paired) | −0.000 to +0.001 | −0.000 to +0.010 |
     | random | −0.022 to −0.006 | −0.011 to +0.005 |
     | channel magnitude | none non-collapsed | −0.029 to +0.010 |
     | channel out-of-sample Wanda | −0.006 to +0.001 | −0.007 to +0.007 |
-    | channel Wanda-WIT (paired) | −0.002 to +0.002 | −0.003 to +0.009 |
     | channel random | −0.008 to −0.003 | −0.004 to +0.009 |
 
     - With the 5–20% configs in the grid, every method that is harmless at 5% reaches the dense frontier: a 5%-pruned
@@ -290,30 +280,29 @@ sparsity).
     - Per config, against the dense line interpolated log-linearly at the same effective size
       (`results/phase2_frontier_mutual_knn.csv`, `excess`):
     - Qwen3-14B, unstructured, at 76% and 53% of full size (25% / 50% sparsity): magnitude −0.001 / −0.002,
-      Wanda-C4 +0.000 / −0.006, Wanda-WIT −0.001 / −0.004. Within eval-set noise (sd ≈ 0.005): the pruned 14B aligns
+      Wanda-C4 +0.000 / −0.006. Within eval-set noise (sd ≈ 0.005): the pruned 14B aligns
       like a dense model of its size (8B is at 54%), not better.
     - At 29% of full size (75% sparsity; dense 4B is also at 29%), the pruned 14B falls far below dense 4B (0.154):
-      Wanda-WIT 0.099 (−0.056), Wanda-C4 0.079 (−0.075), magnitude 0.035 (−0.119). Below half size, a smaller dense
+      Wanda-C4 0.079 (−0.075), magnitude 0.035 (−0.119). Below half size, a smaller dense
       model is better aligned than a heavily pruned large one.
-    - Channel pruning is at or below the dense line at every size; closest is channel Wanda-WIT (−0.000 / −0.001 at
-      81% / 62% of full size); channel Wanda-C4 at 62%: −0.012.
-    - ViT-7B: at 75% / 50% of full size, magnitude, Wanda-IN and Wanda-WIT are +0.002 to +0.006 above the line. This
+    - Channel pruning is below the dense line at every size (channel Wanda-C4 at 62% of full size: −0.012).
+    - ViT-7B: at 75% / 50% of full size, magnitude and Wanda-IN are +0.002 to +0.005 above the line. This
       is partly an artefact: the line between ViT-H+ (13%) and ViT-7B dips because ViT-H+ aligns below ViT-L. At 25%,
-      −0.004 (Wanda-WIT) to −0.015 (magnitude); at 10% (90% sparsity), −0.08 to −0.09.
-    - Over all non-collapsed pruned configs inside the dense size range, the same holds: Qwen3 54/137 above the line,
-      only one by > 0.005 (max +0.005, Qwen3-4B magnitude 20%); DINOv3 84/198, three by > 0.005 (max +0.006, ViT-7B
-      Wanda-WIT 50%).
-    - **CKA differs:** Qwen3 89/137 above the CKA frontier (37 by > 0.005, max +0.024: Qwen3-8B magnitude 25%);
-      DINOv3 140/198 (41 by > 0.005, max +0.019: ViT-L magnitude 50%). Under CKA, pruning at moderate sparsity keeps
+      down to −0.015 (magnitude); at 10% (90% sparsity), −0.08 to −0.09.
+    - Over all non-collapsed pruned configs inside the dense size range, the same holds: Qwen3 28/91 above the line,
+      only one by > 0.005 (max +0.005, Qwen3-4B magnitude 20%); DINOv3 50/142, two by > 0.005 (max +0.005, ViT-7B
+      magnitude 50%).
+    - **CKA differs:** Qwen3 48/91 above the CKA frontier (21 by > 0.005, max +0.023: Qwen3-8B magnitude 25%);
+      DINOv3 90/142 (23 by > 0.005, max +0.019: ViT-L magnitude 50%). Under CKA, pruning at moderate sparsity keeps
       more alignment than shrinking the dense model does. These excesses are single-eval-set values (only Qwen3-14B and
       ViT-7B were pruned on sets 1–2).
 
 12. **When alignment collapses (Tables C1–C2, sparsity figures).**
-    - Unstructured, at every size: Wanda-WIT ≈ out-of-sample Wanda > magnitude ≫ random. Qwen3-14B: s½ = 0.76 /
-      0.73 / 0.65 / 0.15; ViT-7B: 0.84 / 0.83 / 0.82 / 0.25. Magnitude and Wanda are close for ViT-7B but 0.08 apart
+    - Unstructured, at every size: Wanda > magnitude ≫ random. Qwen3-14B: s½ = 0.73 / 0.65 / 0.15; ViT-7B: 0.83 /
+      0.82 / 0.25. Magnitude and Wanda are close for ViT-7B but 0.08 apart
       for Qwen3-14B.
-    - Bigger models collapse later. For Qwen3, s½ never decreases with size for magnitude and every Wanda variant
-      (e.g. Wanda-C4 0.56 → 0.73, magnitude 0.41 → 0.65). DINOv3 follows this for Wanda-IN / Wanda-WIT (0.61 → 0.84),
+    - Bigger models collapse later. For Qwen3, s½ never decreases with size for magnitude and Wanda
+      (e.g. Wanda-C4 0.56 → 0.73, magnitude 0.41 → 0.65). DINOv3 follows this for Wanda-IN (0.64 → 0.83),
       but ViT-B is fragile under magnitude (0.42) and under every channel method (0.06–0.24).
     - Random unstructured pruning collapses early: s½ = 0.09–0.15 for Qwen3 and 0.07–0.25 for DINOv3 (now resolved
       by the 5–20% points), again later for bigger models. Random *channel* pruning lasts longer for Qwen3 (s½ 0.17–0.32):
@@ -355,147 +344,97 @@ CKA versions:
 
 ### Alignment vs. perplexity (Qwen3)
 
-Same data as above with sparsity taken out: x = WikiText-2 perplexity (log scale; top axis = cross-entropy, nats per
-token), y = alignment with dense ViT-7B at the fixed layers, eval set 0. One panel per model size, colour = pruning
-method; solid = unstructured, dashed = MLP channel. Each line runs from the dense model (star) through 5% → 90%
-sparsity. Random: mean over 3 seeds (of alignment and of cross-entropy). `plot_ppl_alignment.py`.
+Same data as above with sparsity taken out. x = WikiText-2 perplexity (log scale). The top axis shows the same thing as
+cross-entropy, ln(perplexity): the model's average −log-probability of the true next token, in nats per token (dense
+Qwen3-14B: ln 6.38 = 1.85; lower is better). y = alignment with dense ViT-7B at the fixed layers, eval set 0. One panel
+per model size, colour = pruning method. Each line runs from the dense model (star) through 5% → 90% sparsity
+(channel fraction c for channel pruning). Random: mean over 3 seeds (of alignment and of cross-entropy).
+`plot_ppl_alignment.py`.
 
-![Qwen3: alignment vs. perplexity, by method and size](../../figures/phase2_ppl_alignment_mutual_knn.png)
+![Qwen3, unstructured: alignment vs. perplexity](../../figures/phase2_ppl_alignment_mutual_knn.png)
+![Qwen3, MLP channel: alignment vs. perplexity](../../figures/phase2_ppl_alignment_channel_mutual_knn.png)
 
 - **Alignment is not a function of perplexity alone: the pruning method matters.** At the same perplexity, magnitude
   pruning keeps much more alignment than Wanda-C4 or random. Qwen3-14B at perplexity ≈ 300: magnitude 0.158,
   Wanda-C4 and random 0.08–0.09.
 - **The gap grows with size.** On Qwen3-0.6B the methods lie close to one curve; on 8B and 14B the magnitude curves
   (blue) run far right before they fall.
-- **Channel Wanda-C4 is the opposite extreme:** on Qwen3-0.6B alignment drops from 0.12 to 0.05 while perplexity is
-  still under 100.
+- **Channel pruning:** for 14B, channel magnitude again keeps alignment at high perplexity (0.158 → 0.131 while
+  perplexity goes 39 → 1,400, c = 0.05–0.25). For smaller models it collapses almost at once: 0.6B, 1.7B and 8B by
+  c = 0.05, 4B by c = 0.1. Channel Wanda-C4 loses alignment at low perplexity: on
+  Qwen3-0.6B it drops from 0.12 to 0.05 while perplexity is still under 100.
 - Every method ends at the same floor (≈ 0.02–0.03) once perplexity passes ≈ 10⁵.
 
-![Qwen3: alignment (CKA) vs. perplexity](../../figures/phase2_ppl_alignment_cka.png)
+CKA versions:
+
+![Qwen3, unstructured (CKA)](../../figures/phase2_ppl_alignment_cka.png)
+![Qwen3, MLP channel (CKA)](../../figures/phase2_ppl_alignment_channel_cka.png)
 
 ### Fixed layers vs. max over layers
 
 Every cross-modal score is computed two ways (Setup): **max** over all layer pairs, as in Huh et al., and **fixed** at
 the layer pair that is best for the two dense models (chosen on eval set 0). For dense pairs the two are equal by
-construction. Tables 1–2 give both, and Tables 4 and 8 give max; every other table, figure and finding uses fixed.
+construction. Tables 1–2 give both, and Table 4 gives max; every other table, figure and finding uses fixed.
 Over all 715 pruned configs (pruned model vs. the headline dense partner, eval set 0):
 
 - **Mutual k-NN: max ≈ fixed except for collapsed models.** Median max − fixed is 0.0004 (Qwen3) and 0.0009 (DINOv3).
-  The difference exceeds 0.005 in 196 configs and 0.02 in 57, nearly all collapsed (fixed < 0.1). In those, the max
+  The difference exceeds 0.005 in 170 configs and 0.02 in 57, nearly all collapsed (fixed < 0.1). In those, the max
   falls back to early layers: e.g. Qwen3-4B channel magnitude c = 0.10 scores 0.077 at Qwen3 layer 8 but 0.037 at the
   fixed layer 31; ViT-7B channel magnitude c = 0.5 scores 0.098 at ViT layer 29 vs. 0.068 at the fixed layer 36.
   This is why the report uses fixed: the max of a collapsed model measures its shallow, near-embedding layers.
 - **Non-collapsed exceptions (mutual k-NN, max − fixed > 0.005):** ViT-H+ channel magnitude c = 0.15 / 0.20 / 0.25
   (max 0.136 / 0.136 / 0.133 vs. fixed 0.130 / 0.121 / 0.106; the best ViT layer moves from 31 to 25–26),
-  ViT-7B channel random c = 0.75 (0.119 vs. 0.110), ViT-B Wanda-WIT 50% (0.131 vs. 0.125) and Qwen3-1.7B channel
+  ViT-7B channel random c = 0.75 (0.119 vs. 0.110) and Qwen3-1.7B channel
   random c = 0.10 (0.110 vs. 0.103). Here pruning moves the best-aligned layer, so fixed understates how much
   alignment the model still has somewhere.
-- **CKA: max and fixed differ much more often.** max − fixed > 0.005 in 258 configs, > 0.02 in 177. The largest gaps
+- **CKA: max and fixed differ much more often.** max − fixed > 0.005 in 220 configs, > 0.02 in 155. The largest gaps
   are collapsed configs (ViT-7B random 25%: max 0.386, fixed 0.187; ViT-7B channel magnitude c = 0.5: 0.311 vs. 0.134),
-  but non-collapsed ones differ too: ViT-7B random 20% (0.435 vs. 0.341), ViT-7B channel Wanda-WIT c = 0.5
-  (0.454 vs. 0.397), ViT-H+ channel magnitude c = 0.25 (0.401 vs. 0.326), Qwen3-4B / 8B magnitude 75% (0.406 vs. 0.341;
+  but non-collapsed ones differ too: ViT-7B random 20% (0.435 vs. 0.341), ViT-H+ channel magnitude c = 0.25 (0.401 vs. 0.326), Qwen3-4B / 8B magnitude 75% (0.406 vs. 0.341;
   0.445 vs. 0.415), Qwen3-14B channel magnitude c = 0.15–0.25 (+0.007) and c = 0.5 (0.375 vs. 0.331).
   Under CKA the best layer pair often moves: for pruned Qwen3 the dense ViT-7B side shifts to its last layer (39 instead
   of 36–37); for pruned DINOv3 the dense Qwen3-14B side shifts earlier (32 instead of 36).
 - **The pruning gains discussed in findings 10–11 are fixed-layer gains**, so they are not an artefact of the layer
   search: e.g. Qwen3-14B magnitude CKA 0.516 at 50% is the same at max and fixed (Table 1).
 
-## Wanda with paired in-distribution calibration (WIT)
-
-Wanda-WIT calibrates both modalities on the same distribution as the alignment eval: 128 WIT pairs disjoint from the
-eval pairs (captions → Qwen3, images → DINOv3). It is compared below with the out-of-sample calibrations used above.
-
-**Table 6. Qwen3-14B vs. dense ViT-7B: Wanda-WIT vs. Wanda-C4** (fixed mutual k-NN / fixed CKA / WikiText ppl).
-
-| sparsity | Wanda-WIT | Wanda-C4 | WIT − C4, mkNN fixed (paired, n = 3) |
-|---|---|---|---|
-| 25% | 0.159 / 0.512 / 6.50 | 0.161 / 0.513 / 6.47 | −0.001 ± 0.001 |
-| 50% | 0.156 / 0.494 / 8.07 | 0.154 / 0.491 / 7.59 | +0.002 ± 0.000 |
-| 75% | 0.099 / 0.365 / 132 | 0.079 / 0.333 / 65.2 | +0.019 ± 0.001 |
-| 90% | 0.027 / 0.076 / 2033 | 0.028 / 0.085 / 1882 | +0.000 ± 0.000 |
-
-**Table 7. ViT-7B vs. dense Qwen3-14B: Wanda-WIT vs. Wanda-IN** (fixed mutual k-NN / fixed CKA / ImageNet k-NN).
-
-| sparsity | Wanda-WIT | Wanda-IN | WIT − IN, mkNN fixed (paired, n = 3) |
-|---|---|---|---|
-| 25% | 0.161 / 0.513 / 82.5% | 0.160 / 0.513 / 82.6% | −0.000 ± 0.001 |
-| 50% | 0.160 / 0.510 / 83.0% | 0.157 / 0.511 / 82.7% | +0.002 ± 0.003 |
-| 75% | 0.144 / 0.424 / 72.6% | 0.137 / 0.465 / 76.8% | +0.006 ± 0.002 |
-| 90% | 0.061 / 0.230 / 13.9% | 0.061 / 0.231 / 14.1% | +0.000 ± 0.000 |
-
-**Table 8. Wanda-WIT across sizes.** Qwen3 at 50%: fixed mutual k-NN vs. dense ViT-7B / ppl.
-DINOv3: ImageNet k-NN / **max** mutual k-NN vs. dense Qwen3-14B (fixed is lower by ≤ 0.008 in every cell).
-
-| Qwen3 | 50% | | DINOv3 | 50% | 75% |
-|---|---|---|---|---|---|
-| 0.6B | 0.106 / 26.0 | | S | 53.2% / 0.101 | 5.2% / 0.043 |
-| 1.7B | 0.127 / 15.5 | | S+ | 60.2% / 0.110 | 9.2% / 0.056 |
-| 4B | 0.146 / 11.2 | | B | 70.2% / 0.131 | 11.6% / 0.062 |
-| 8B | 0.152 / 9.49 | | L | 78.9% / 0.143 | 16.8% / 0.066 |
-| 14B | 0.156 / 8.07 | | H+ | 82.5% / 0.149 | 50.5% / 0.110 |
-| | | | 7B | 83.0% / 0.162 | 72.6% / 0.146 |
-
-Within-model alignment for Wanda-WIT (mutual k-NN at 25/50/75/90%): Qwen3-14B 0.941 / 0.829 / 0.467 / 0.145;
-ViT-7B 0.966 / 0.879 / 0.640 / 0.364.
-
-**Findings**
-
-1. **For language models, in-distribution calibration buys alignment and costs perplexity, but only at 75%.**
-   - At 75%, Qwen3-14B Wanda-WIT aligns better than Wanda-C4 (+0.019 ± 0.001; CKA 0.365 vs. 0.333) while its perplexity
-     is 2× worse (132 vs. 65).
-   - At 25% and 50% the two calibrations agree within 0.002.
-2. **Wanda-WIT beats magnitude in ImageNet accuracy at every DINOv3 size from S to H+, at 50% and 75%** (Table 8 vs.
-   Table 4). Example: ViT-B at 50%: 70.2% vs. 19.6%. ViT-7B is the exception: tied at 50% (83.0% vs. 82.9%) and slightly
-   below magnitude at 75% (72.6% vs. 73.0%).
-3. **Vision shows a smaller version of finding 1.**
-   - ViT-7B at 75%: Wanda-WIT − Wanda-IN = +0.006 ± 0.002 in mutual k-NN, while ImageNet accuracy is 4.2 pt lower
-     (72.6% vs. 76.8%). CKA goes the other way (0.424 vs. 0.465).
-   - Wanda-WIT ViT-7B at 75% also aligns better than magnitude (0.144 vs. 0.133 fixed) at slightly lower accuracy.
-     This is the only vision case where alignment and accuracy move in opposite directions; the gap is 0.011.
-   - Across sizes (Table 8 vs. Table 4), WIT gives higher max mutual k-NN at 50% for S+, B, L, H+, 7B (by 0.002–0.010).
-     ImageNet calibration gives higher accuracy in 10 of 12 cells, mostly by ≤ 1.3 pt. Largest: ViT-H+ at 75% (56.0% vs.
-     50.5%) and ViT-7B at 75% (76.8% vs. 72.6%). Exceptions: ViT-L at 75% (15.9% vs. 16.8%) and ViT-7B at 50%
-     (82.7% vs. 83.0%).
-
 ## MLP channel pruning (structured)
 
 Removes a fraction c ∈ {0.05, 0.1, 0.15, 0.2, 0.25, 0.5, 0.75, 0.9} of each MLP's hidden channels (gate/up rows and
 down columns). Scores: magnitude = L2 norm of the channel's outgoing (`down_proj`) weights; Wanda-style
-‖X_j‖·‖W_down[:, j]‖₂ (calibrated as above: C4 / ImageNet / paired WIT); or random (3 seeds). Attention is untouched.
+‖X_j‖·‖W_down[:, j]‖₂ (calibrated as above: C4 / ImageNet); or random (3 seeds). Attention is untouched.
 Block-weight sparsity = c × MLP share (Qwen3-14B 0.81, ViT-7B 0.60), so c = 0.5 is 0.40 / 0.30 block-weight sparsity.
 `ch-zero` removes every MLP (c = 1). Details: `methods/pruning.md`.
 
 **Table 9. Qwen3-14B vs. dense ViT-7B.** Each cell: fixed mutual k-NN / WikiText ppl. Unstructured Wanda-C4 at 50%
 (block 0.50): 0.154 / 7.59. Dense: 0.161 / 6.38.
 
-| c (block) | ch-magnitude | ch-Wanda-C4 | ch-random | ch-Wanda-WIT (paired) |
-|---|---|---|---|---|
-| 0.25 (0.20) | 0.131 / 1400 | 0.155 / 8.09 | 0.135 / 12.4 | 0.160 / 9.37 |
-| 0.50 (0.40) | 0.050 / 2.2e4 | 0.148 / 13.7 | 0.062 / 124 | 0.159 / 17.9 |
-| 0.75 (0.61) | 0.026 / 2.8e6 | 0.043 / 437 | 0.030 / 1.0e6 | 0.130 / 73.8 |
-| 0.90 (0.73) | 0.024 / 6.4e6 | 0.026 / 4175 | 0.029 / 2.3e6 | 0.075 / 1376 |
-| 1 (0.81): ch-zero, all MLPs removed | 0.030 / 9.0e7 (any score) | | | |
+| c (block) | ch-magnitude | ch-Wanda-C4 | ch-random |
+|---|---|---|---|
+| 0.25 (0.20) | 0.131 / 1400 | 0.155 / 8.09 | 0.135 / 12.4 |
+| 0.50 (0.40) | 0.050 / 2.2e4 | 0.148 / 13.7 | 0.062 / 124 |
+| 0.75 (0.61) | 0.026 / 2.8e6 | 0.043 / 437 | 0.030 / 1.0e6 |
+| 0.90 (0.73) | 0.024 / 6.4e6 | 0.026 / 4175 | 0.029 / 2.3e6 |
+| 1 (0.81): ch-zero, all MLPs removed | 0.030 / 9.0e7 (any score) | | |
 
 **Table 10. ViT-7B vs. dense Qwen3-14B.** Each cell: fixed mutual k-NN / ImageNet k-NN. Dense: 0.161 / 82.5%.
 
-| c (block) | ch-magnitude | ch-Wanda-IN | ch-random | ch-Wanda-WIT (paired) |
-|---|---|---|---|---|
-| 0.25 (0.15) | 0.145 / 81.1% | 0.153 / 82.5% | 0.156 / 82.8% | 0.158 / 82.4% |
-| 0.50 (0.30) | 0.068 / 50.5% | 0.134 / 80.7% | 0.148 / 82.2% | 0.135 / 74.8% |
-| 0.75 (0.45) | 0.048 / 14.0% | 0.106 / 68.8% | 0.110 / 65.4% | 0.117 / 49.6% |
-| 0.90 (0.54) | 0.037 / 6.3% | 0.075 / 24.8% | 0.079 / 26.4% | 0.083 / 21.0% |
-| 1 (0.60): ch-zero, all MLPs removed | 0.042 / 6.6% (any score) | | | |
+| c (block) | ch-magnitude | ch-Wanda-IN | ch-random |
+|---|---|---|---|
+| 0.25 (0.15) | 0.145 / 81.1% | 0.153 / 82.5% | 0.156 / 82.8% |
+| 0.50 (0.30) | 0.068 / 50.5% | 0.134 / 80.7% | 0.148 / 82.2% |
+| 0.75 (0.45) | 0.048 / 14.0% | 0.106 / 68.8% | 0.110 / 65.4% |
+| 0.90 (0.54) | 0.037 / 6.3% | 0.075 / 24.8% | 0.079 / 26.4% |
+| 1 (0.60): ch-zero, all MLPs removed | 0.042 / 6.6% (any score) | | |
 
 ch-random: mean of 3 seeds (ImageNet seed range at c = 0.75: 63.2–69.0%).
 
 **Table 9b. Δ fixed mutual k-NN for channel pruning** (sets 0–2, n = 3; random seed 0). Qwen3-14B | ViT-7B.
 
-| c | ch-magnitude | ch-Wanda-C4 / -IN | ch-random | ch-Wanda-WIT |
-|---|---|---|---|---|
-| 0.25 | −0.031 ± 0.005 \| −0.015 ± 0.001 | −0.004 ± 0.001 \| −0.005 ± 0.002 | −0.030 ± 0.005 \| −0.003 ± 0.002 | −0.002 ± 0.002 \| −0.001 ± 0.001 |
-| 0.5 | −0.115 ± 0.004 \| −0.094 ± 0.003 | −0.019 ± 0.005 \| −0.024 ± 0.004 | −0.086 ± 0.006 \| −0.011 ± 0.003 | −0.004 ± 0.004 \| −0.027 ± 0.003 |
-| 0.75 | −0.139 ± 0.004 \| −0.116 ± 0.002 | −0.120 ± 0.002 \| −0.057 ± 0.003 | −0.135 ± 0.005 \| −0.058 ± 0.004 | −0.032 ± 0.003 \| −0.046 ± 0.002 |
-| 0.9 | −0.140 ± 0.003 \| −0.127 ± 0.004 | −0.139 ± 0.003 \| −0.087 ± 0.004 | −0.136 ± 0.005 \| −0.089 ± 0.003 | −0.087 ± 0.004 \| −0.079 ± 0.003 |
+| c | ch-magnitude | ch-Wanda-C4 / -IN | ch-random |
+|---|---|---|---|
+| 0.25 | −0.031 ± 0.005 \| −0.015 ± 0.001 | −0.004 ± 0.001 \| −0.005 ± 0.002 | −0.030 ± 0.005 \| −0.003 ± 0.002 |
+| 0.5 | −0.115 ± 0.004 \| −0.094 ± 0.003 | −0.019 ± 0.005 \| −0.024 ± 0.004 | −0.086 ± 0.006 \| −0.011 ± 0.003 |
+| 0.75 | −0.139 ± 0.004 \| −0.116 ± 0.002 | −0.120 ± 0.002 \| −0.057 ± 0.003 | −0.135 ± 0.005 \| −0.058 ± 0.004 |
+| 0.9 | −0.140 ± 0.003 \| −0.127 ± 0.004 | −0.139 ± 0.003 \| −0.087 ± 0.004 | −0.136 ± 0.005 \| −0.089 ± 0.003 |
 | 1 (ch-zero) | −0.135 ± 0.004 \| −0.119 ± 0.002 |
 
 **Findings**
@@ -505,20 +444,16 @@ ch-random: mean of 3 seeds (ImageNet seed range at c = 0.75: 63.2–69.0%).
    ViT-7B ch-Wanda-IN at block 0.45 scores 0.106 (68.8%); unstructured Wanda-IN at 0.50 scores 0.157 (82.7%).
 2. **Removing every MLP puts both models at the collapse floor:** Qwen3-14B 0.030, below embeddings-only (0.039; random unstructured
    0.023–0.032); ViT-7B 0.042 at 6.6% ImageNet. Attention plus embeddings alone carry almost no cross-modal alignment.
-3. **Calibration distribution matters much more for channel pruning than for unstructured pruning, for LLMs.**
-   Qwen3-14B at c = 0.75: ch-Wanda-WIT 0.130 (ppl 74) vs. ch-Wanda-C4 0.043 (ppl 437). Here WIT calibration is better on
-   *both* alignment and perplexity, unlike the unstructured case (Table 6). At c = 0.5 the unstructured pattern
-   returns: WIT aligns better (0.159 vs. 0.148) at higher ppl (17.9 vs. 13.7).
-4. **Channel magnitude decouples alignment from perplexity even more than unstructured magnitude, but only briefly.**
+3. **Channel magnitude decouples alignment from perplexity even more than unstructured magnitude, but only briefly.**
    Qwen3-14B ch-magnitude keeps 0.158 at c = 0.05 (bpb 1.22) and 0.150 at c = 0.15 (bpb 1.85), above the dense
    Qwen3-0.6B (0.123 at bpb 0.845) with 1.4–2.2× its bpb. At c = 0.25 it is at 0.131 with ppl 1400, below ch-Wanda-C4
    (0.155 at ppl 8.09), and at c = 0.5 it has collapsed (0.050, ppl 2.2e4). Scoring by outgoing weights only is much
    worse than the pre-standardization score (all of the channel's weights: 0.150 / ppl 112 at c = 0.25, 0.104 at 0.5).
-5. **For ViT-7B, random channel selection is as good as any score.** ch-random matches or beats ch-Wanda-IN in alignment
+4. **For ViT-7B, random channel selection is as good as any score.** ch-random matches or beats ch-Wanda-IN in alignment
    at every c ≥ 0.25 (0.148 vs. 0.134 at c = 0.5) and in accuracy at every c except 0.75 (65.4% vs. 68.8%). ch-magnitude
    is clearly worst (0.068 / 50.5% at c = 0.5), and its CKA collapses earliest (0.134 at c = 0.5 vs. 0.501 for
    ch-Wanda-IN). For ViTs, alignment still tracks ImageNet accuracy across methods.
-6. **Small models collapse almost immediately.** Qwen3-0.6B at c = 0.25: ch-magnitude 0.032 (ppl 2.7e5),
+5. **Small models collapse almost immediately.** Qwen3-0.6B at c = 0.25: ch-magnitude 0.032 (ppl 2.7e5),
    ch-Wanda-C4 0.091 (ppl 26); ViT-S at c = 0.25: 43% ImageNet for the Wanda scores, 2.8% for ch-magnitude.
 
 ## Robustness on COCO-5k
@@ -529,45 +464,43 @@ set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual 
 
 **Table 11. COCO-5k, fixed mutual k-NN** (Δ vs. dense 0.104 in parentheses). Random: mean of 3 seeds.
 
-| pruned | sparsity | magnitude | Wanda-C4 / -IN | random | Wanda-WIT (paired) |
-|---|---|---|---|---|---|
-| Qwen3-14B | 25% | 0.104 (+0.001) | 0.104 (−0.000) | 0.038 (−0.066) | 0.103 (−0.001) |
-|  | 50% | 0.104 (+0.001) | 0.106 (+0.002) | 0.023 (−0.081) | 0.106 (+0.002) |
-|  | 75% | 0.044 (−0.060) | 0.082 (−0.022) | 0.017 (−0.087) | 0.086 (−0.018) |
-|  | 90% | 0.018 (−0.086) | 0.033 (−0.071) | 0.030 (−0.074) | 0.033 (−0.070) |
-| | 100% (embeddings only) | 0.070 (−0.034) | | | |
-| ViT-7B | 25% | 0.104 (+0.001) | 0.104 (+0.000) | 0.069 (−0.034) | 0.104 (+0.001) |
-|  | 50% | 0.105 (+0.001) | 0.106 (+0.003) | 0.015 (−0.088) | 0.106 (+0.002) |
-|  | 75% | 0.095 (−0.008) | 0.105 (+0.002) | 0.007 (−0.097) | 0.100 (−0.003) |
-|  | 90% | 0.018 (−0.085) | 0.026 (−0.077) | 0.004 (−0.099) | 0.026 (−0.078) |
+| pruned | sparsity | magnitude | Wanda-C4 / -IN | random |
+|---|---|---|---|---|
+| Qwen3-14B | 25% | 0.104 (+0.001) | 0.104 (−0.000) | 0.038 (−0.066) |
+|  | 50% | 0.104 (+0.001) | 0.106 (+0.002) | 0.023 (−0.081) |
+|  | 75% | 0.044 (−0.060) | 0.082 (−0.022) | 0.017 (−0.087) |
+|  | 90% | 0.018 (−0.086) | 0.033 (−0.071) | 0.030 (−0.074) |
+| | 100% (embeddings only) | 0.070 (−0.034) | | |
+| ViT-7B | 25% | 0.104 (+0.001) | 0.104 (+0.000) | 0.069 (−0.034) |
+|  | 50% | 0.105 (+0.001) | 0.106 (+0.003) | 0.015 (−0.088) |
+|  | 75% | 0.095 (−0.008) | 0.105 (+0.002) | 0.007 (−0.097) |
+|  | 90% | 0.018 (−0.085) | 0.026 (−0.077) | 0.004 (−0.099) |
 
 **Findings**
 
 1. **The main findings replicate on COCO.**
-   - Alignment is preserved to 50% by magnitude and every Wanda variant, in both directions (|Δ| ≤ 0.003).
+   - Alignment is preserved to 50% by magnitude and Wanda, in both directions (|Δ| ≤ 0.003).
    - Finding 2 holds: Qwen3-14B magnitude − Wanda-C4 at 50% = −0.002 (WIT: +0.001 ± 0.002), at ppl 303 vs. 7.59.
    - Finding 3 holds: at 75%, Wanda-C4 − magnitude = +0.038 for Qwen3-14B (WIT: +0.046) and Wanda-IN − magnitude
      = +0.010 for ViT-7B (WIT: +0.007).
    - Finding 4 holds: ViT-7B keeps alignment longer (Wanda-IN at 75%: Δ = +0.002; Qwen3-14B Wanda-C4: −0.022).
-2. **Wanda-WIT's advantage is specific to WIT.** At 75% on COCO: Qwen3-14B WIT − C4 = +0.004 (WIT: +0.019 ± 0.001);
-   ViT-7B WIT − IN = −0.005 (WIT: +0.006 ± 0.002). Paired in-distribution calibration helps only on its own distribution.
-3. **The token-embedding floor is much higher on COCO.** Embeddings-only Qwen3-14B scores 0.070 fixed / 0.085 max,
+2. **The token-embedding floor is much higher on COCO.** Embeddings-only Qwen3-14B scores 0.070 fixed / 0.085 max,
    0.67 of dense (0.24 on WIT). Short, literal COCO captions are largely matched by which words they contain.
    Collapsed pruned Qwen3-14B (magnitude 75–90%, random) falls *below* this floor (0.017–0.044): its broken layers
    destroy even the lexical signal.
-4. **CKA is erratic on COCO.** Pruning raises fixed CKA for ViT-7B at 75% (magnitude 0.496, Wanda-IN 0.509 vs. dense
+3. **CKA is erratic on COCO.** Pruning raises fixed CKA for ViT-7B at 75% (magnitude 0.496, Wanda-IN 0.509 vs. dense
    0.431), and the dense family is not monotone in LLM size (Phase 1). CKA conclusions above rest on WIT only.
 
 ## Artifacts
 
-- `results/phase2_cross_{llm,vit}.csv` (columns `score`, `score_fixed`; Wanda-WIT is `method = wanda`), `results/phase2_drift.csv`
+- `results/phase2_cross_{llm,vit}.csv` (columns `score`, `score_fixed`; rows with `method = wanda` / `ch-wanda` are the removed WIT-calibrated Wanda and are not used), `results/phase2_drift.csv`
 - `results/phase2_{set1,set2,coco5k}_{cross_llm,cross_vit,drift}.csv` (Qwen3-14B and ViT-7B only), `results/phase2_{set1,set2,coco5k}_dense.csv`
 - `results/phase2[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)
 - `results/phase2_cross_llm_k{5,20}.csv`
 - `results/imagenet/<model>/<method>.csv`
 - `figures/phase2_{sparsity,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
 - `figures/phase2_dualaxis_{llm,vit}[_channel]_{mutual_knn,cka}.png` (`plot_dualaxis.py`)
-- `figures/phase2_ppl_alignment_{mutual_knn,cka}.png` (`plot_ppl_alignment.py`)
+- `figures/phase2_ppl_alignment[_channel]_{mutual_knn,cka}.png` (`plot_ppl_alignment.py`)
 - `results/phase2_capability_line_{mutual_knn,cka}.csv`, `results/phase2_collapse_{mutual_knn,cka}.csv`
 - `results/phase2_frontier_{mutual_knn,cka}.csv`, `results/param_counts.csv` (`param_counts.py`)
 - Jobs: `slurm/manage.py` (extraction, ImageNet, alignment), `slurm/phase2_extras.sbatch` (dense pairs on sets 1/2/coco5k, embeddings-only, k = 5/20)

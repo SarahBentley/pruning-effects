@@ -1,6 +1,6 @@
 #!/bin/bash -l
 # All pruning configs for one model, sequentially (one GPU allocation per model).
-#   sbatch slurm/prune_model.sbatch qwen3-4b                 # magnitude, wanda, random (3 seeds)
+#   sbatch slurm/prune_model.sbatch qwen3-4b                 # magnitude, random (3 seeds)
 #   sbatch slurm/prune_model.sbatch qwen3-4b "wanda-c4"      # only the listed methods
 #   (random / ch-random: seeds 0-2; zero / ch-zero: a single 100% config; ch-*: sparsity = MLP channel fraction c)
 # Sparsity list via the SPARSITIES env var (default: the shared grid in pruning_spec.md,
@@ -22,7 +22,7 @@ export HF_HOME=${HF_HOME:-$HOME/orcd/pool/hf}
 cd "$SLURM_SUBMIT_DIR"
 
 model=$1
-methods=${2:-"magnitude wanda random"}
+methods=${2:-"magnitude random"}
 fail=0
 run() { echo "=== $model $EXTRA $*"; python extract.py --model "$model" $EXTRA "$@" || { echo "FAILED: $model $*"; fail=1; }; }
 for method in $methods; do

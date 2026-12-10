@@ -2,14 +2,14 @@
 
     python plot_ppl_alignment.py [--metric mutual_knn|cka]
 
-x: WikiText-2 perplexity, log scale (equivalently cross-entropy per token, linear: ln ppl; top axis).
+x: WikiText-2 perplexity, log scale. Top axis: the same quantity as cross-entropy, ln(perplexity) = the model's
+average negative log-probability of the true next token, in nats per token (lower is better).
 y: alignment with dense DINOv3 ViT-7B at the fixed layers, eval set 0.
-Each method's configs are joined in order of sparsity (5 -> 90%, channel fraction c for channel pruning), starting
-from the dense model (black star). Unstructured methods: solid lines, filled markers; MLP channel versions: same
-colour, dashed lines, hollow markers. Random / channel random: mean over 3 seeds of alignment and of cross-entropy
-(i.e. geometric-mean perplexity).
+Each method's configs are joined in order of sparsity (5 -> 90%), starting from the dense model (black star).
+Random: mean over 3 seeds of alignment and of cross-entropy (i.e. geometric-mean perplexity).
+Two figures: unstructured pruning, and MLP channel pruning (x-axis order = channel fraction c).
 
-Output: figures/phase2_ppl_alignment_<metric>.png
+Output: figures/phase2_ppl_alignment[_channel]_<metric>.png
 """
 import argparse
 import os
@@ -29,52 +29,58 @@ MNAME = {"mutual_knn": "mutual k-NN", "cka": "CKA"}[MET]
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 MODELS = ["qwen3-0.6b", "qwen3-1.7b", "qwen3-4b", "qwen3-8b", "qwen3-14b"]
 NICE = dict(zip(MODELS, ["Qwen3-0.6B", "Qwen3-1.7B", "Qwen3-4B", "Qwen3-8B", "Qwen3-14B"]))
-BASE = {"magnitude": ("magnitude", "#0077BB"), "wanda-c4": ("Wanda-C4", "#EE7733"),
-        "wanda": ("Wanda-WIT (paired)", "#009988"), "random": ("random", "#CC3311")}
+BASE = {"magnitude": ("magnitude", "#0077BB"), "wanda-c4": ("Wanda-C4", "#EE7733"), "random": ("random", "#CC3311")}
 plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False})
 
 d = pd.read_csv("results/phase2_cross_llm.csv")
-d = d[(d.metric == MET) & (d.model_y == "dinov3-vit7b16")].copy()
+d = d[(d.metric == MET) & (d.model_y == "dinov3-vit7b16") & ~d.method_x.isin(["wanda", "ch-wanda"])].copy()  # Wanda-WIT: removed
 d["ce"] = np.log(d.wikitext_ppl_x)
 g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean"), ce=("ce", "mean"))
 p1 = pd.read_csv("results/phase1_cross.csv")
 dense = p1[(p1.metric == MET) & (p1.model_y == "dinov3-vit7b16")].set_index("model_x")
 
-fig, axes = plt.subplots(1, len(MODELS), figsize=(3.3 * len(MODELS), 3.4), sharex=True, sharey=True,
-                         layout="constrained")
-for ax, m in zip(axes, MODELS):
-    x0, y0 = dense.wikitext_ppl_x[m], dense.score[m]
-    for meth, (lab, col) in BASE.items():
-        for ch in (False, True):
-            k = ("ch-" + meth) if ch else meth
+def figure(ch):
+    pre, kind = ("ch-", "MLP channel pruning") if ch else ("", "unstructured pruning")
+    fig, axes = plt.subplots(1, len(MODELS), figsize=(3.3 * len(MODELS), 3.4), sharex=True, sharey=True,
+                             layout="constrained")
+    for ax, m in zip(axes, MODELS):
+        x0, y0 = dense.wikitext_ppl_x[m], dense.score[m]
+        for meth, (lab, col) in BASE.items():
+            k = pre + meth
             if (m, k) not in g.index.droplevel(2):
                 continue
             e = g.loc[(m, k)].sort_index()
             x, y = np.r_[x0, np.exp(e.ce.values)], np.r_[y0, e["align"].values]
-            ax.plot(x, y, color=col, lw=1.3, ls="--" if ch else "-", alpha=0.9, zorder=2)
-            ax.scatter(x[1:], y[1:], s=20, zorder=3, linewidths=1.0,
-                       facecolors="none" if ch else col, edgecolors=col)
-    ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
-    ax.set_xscale("log")
-    ax.set_title(NICE[m], fontsize=9.5, color=INK)
-    ax.grid(color=GRID, lw=0.8)
-    ax.set_xlabel("WikiText-2 perplexity (log)")
-    top = ax.secondary_xaxis("top", functions=(np.log, np.exp))  # cross-entropy = ln(ppl), nats per token
-    top.set_xlabel("cross-entropy (nats/token)", fontsize=8, color=MUTED)
-    top.xaxis.set_major_locator(FixedLocator([2, 5, 10, 15, 20]))
-    top.xaxis.set_major_formatter(FormatStrFormatter("%g"))
-    top.xaxis.set_minor_locator(FixedLocator([]))
-    top.tick_params(colors=MUTED, labelsize=7.5)
-axes[0].set_ylabel(f"alignment with dense ViT-7B ({MNAME})")
-h = [Line2D([], [], color=c, lw=1.3, marker="o", ms=5, label=l) for l, c in BASE.values()]
-h += [Line2D([], [], color=MUTED, lw=1.3, marker="o", ms=5, label="unstructured"),
-      Line2D([], [], color=MUTED, lw=1.3, ls="--", marker="o", ms=5, mfc="none", label="MLP channel"),
-      Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
-fig.legend(handles=h, loc="outside right center", frameon=False, fontsize=8.5, title="pruning method")
-fig.suptitle(f"Pruned Qwen3: alignment with dense ViT-7B vs. language-modelling loss "
-             f"(lines run from the dense model through 5 → 90% sparsity)", fontsize=10)
-os.makedirs(args.out, exist_ok=True)
-name = f"{args.out}/phase2_ppl_alignment_{MET}.png"
-fig.savefig(name, dpi=200, bbox_inches="tight")
-print("saved", name)
+            ax.plot(x, y, color=col, lw=1.4, alpha=0.9, zorder=2)
+            ax.scatter(x[1:], y[1:], s=22, zorder=3, color=col)
+        ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
+        ax.set_xscale("log")
+        ax.set_xlim(XLIM)
+        ax.set_title(NICE[m], fontsize=9.5, color=INK)
+        ax.grid(color=GRID, lw=0.8)
+        ax.set_xlabel("WikiText-2 perplexity (log)")
+        top = ax.secondary_xaxis("top", functions=(np.log, np.exp))  # cross-entropy = ln(ppl), nats per token
+        top.set_xlabel("cross-entropy (nats/token)", fontsize=8, color=MUTED)
+        top.xaxis.set_major_locator(FixedLocator([2, 5, 10, 15, 20]))
+        top.xaxis.set_major_formatter(FormatStrFormatter("%g"))
+        top.xaxis.set_minor_locator(FixedLocator([]))
+        top.tick_params(colors=MUTED, labelsize=7.5)
+    axes[0].set_ylabel(f"alignment with dense ViT-7B ({MNAME})")
+    lab = {k: (("channel " + v[0]) if ch else v[0], v[1]) for k, v in BASE.items()}
+    h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
+    h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
+    fig.legend(handles=h, loc="outside right center", frameon=False, fontsize=8.5, title="pruning method")
+    sx = "channel fraction c = 0.05 → 0.9" if ch else "5 → 90% sparsity"
+    fig.suptitle(f"Pruned Qwen3 ({kind}): alignment with dense ViT-7B vs. language-modelling loss "
+                 f"(lines run from the dense model through {sx})", fontsize=10)
+    os.makedirs(args.out, exist_ok=True)
+    name = f"{args.out}/phase2_ppl_alignment{'_channel' if ch else ''}_{MET}.png"
+    fig.savefig(name, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print("saved", name)
+
+
+XLIM = (np.exp(g.ce.min()) / 2, np.exp(g.ce.max()) * 3)  # same x-range in both figures
+for ch in (False, True):
+    figure(ch)

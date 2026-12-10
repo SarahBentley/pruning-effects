@@ -3,7 +3,7 @@
 #SBATCH --mem=64G
 #SBATCH -o logs/%x-%j.out
 # Downstream tasks (eval_lm.py: HellaSwag zero-shot, full validation set; optionally GSM8K) for one Qwen3 model over configs.
-#   sbatch slurm/lm_model.sbatch qwen3-4b "magnitude wanda wanda-c4"
+#   sbatch slurm/lm_model.sbatch qwen3-4b "magnitude wanda-c4"
 #   sbatch --export=ALL,TASKS="hellaswag gsm8k" slurm/lm_model.sbatch qwen3-14b random
 # Sparsity list via SPARSITIES (default: the shared grid), seeds for random / ch-random via SEEDS (default "0 1 2").
 # Configs already in results/<task>/<model>/<method>.csv are skipped: safe to resubmit.

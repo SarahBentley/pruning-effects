@@ -50,7 +50,7 @@ for method in ["random", "magnitude"]:
     prune(net, method, 0.75)
     assert abs(sparsity_report(net) - 0.75) < 1e-3
 net = Net()
-prune(net, "wanda", 0.5, calib_batches=[{"input": torch.randn(32, 64)}])
+prune(net, "wanda-c4", 0.5, calib_batches=[{"input": torch.randn(32, 64)}])
 assert abs(sparsity_report(net) - 0.5) < 1e-3
 
 print("all tests passed")

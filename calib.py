@@ -17,18 +17,6 @@ from huggingface_hub import hf_hub_download
 from models import model_inputs
 
 
-def wit_batches(proc, modality, device, n_eval=1024, n_calib=128, bs=16,
-                revision="wit_1024", calib_revision="wit_4096"):
-    ds = load_dataset("minhuh/prh", revision=revision, split="train").select(range(n_eval))
-    eval_texts = set(r["text"][0] for r in ds)  # keep calibration disjoint from eval
-    cds = load_dataset("minhuh/prh", revision=calib_revision, split="train")
-    cidx = [i for i, t in enumerate(cds["text"]) if t[0] not in eval_texts][:n_calib]
-    get = (lambda r: r["text"][0]) if modality == "language" else (lambda r: r["image"])
-    cdata = [get(cds[i]) for i in cidx]
-    bs = 1 if modality == "language" else bs  # bs=1 -> no pad tokens in the norms
-    return (model_inputs(proc, modality, cdata[i:i + bs], device) for i in range(0, len(cdata), bs))
-
-
 def c4_batches(tok, device, n_calib=128, seqlen=2048, seed=0):
     shard = hf_hub_download("allenai/c4", "en/c4-train.00000-of-01024.json.gz", repo_type="dataset")
     with gzip.open(shard, "rt") as fh:
@@ -56,8 +44,6 @@ def imagenet_batches(proc, device, n_calib=128, bs=16, seed=0, shard="data/train
 
 def batches(method, proc, modality, device, **kw):
     method = method.removeprefix("ch-")  # channel-pruning variants use the same calibration as unstructured ones
-    if method == "wanda":
-        return wit_batches(proc, modality, device, **kw)
     if method == "wanda-c4":
         assert modality == "language", "wanda-c4 is for language models"
         return c4_batches(proc, device)
@@ -91,7 +77,7 @@ def eval_set(set_id, n=1024, revision="wit_1024", calib_revision="wit_4096", n_c
     cds = load_dataset("minhuh/prh", revision=calib_revision, split="train")
     texts = [t[0] for t in cds["text"]]
     used = set(r["text"][0] for r in base)
-    used |= {texts[i] for i in [i for i, t in enumerate(texts) if t not in used][:n_calib]}  # == wit_batches' pick
+    used |= {texts[i] for i in [i for i, t in enumerate(texts) if t not in used][:n_calib]}  # the 128 items once used for WIT calibration (a removed method): still excluded, so sets 1/2 do not change
     seen, pool = set(), []
     for i, t in enumerate(texts):
         if t not in used and t not in seen:

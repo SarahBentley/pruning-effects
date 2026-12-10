@@ -4,7 +4,7 @@
 > `standardized_pruning.py`; the conventions are in `pruning_spec.md`, which takes precedence over
 > this file. What changed for this branch: the pruned count is `round(s·n)` instead of `⌊s·n⌋`;
 > ties are broken by a stable sort; `ch-magnitude` scores a channel by the L2 norm of its
-> **outgoing** (`down_proj`) weights only; `ch-wanda` uses the **L2** (not L1) norm of those weights;
+> **outgoing** (`down_proj`) weights only; channel Wanda (`ch-wanda-c4`, `ch-wanda-in`) uses the **L2** (not L1) norm of those weights;
 > the sparsity grid is 0, 5, 10, 15, 20, 25, 50, 75, 90%. Everything else below still holds.
 > All pruned configs were re-run with the new library (`slurm/rerun_standardized.sh`); earlier
 > results are in `*_legacy/`.
@@ -41,9 +41,7 @@ are zeroed within the comparison group.
 |---|---|---|---|---|
 | `random` | U(0,1) | whole matrix | ⌊s·d_out·d_in⌋ | Liu et al. 2022 |
 | `magnitude` | \|W_ij\| | whole matrix | ⌊s·d_out·d_in⌋ | Han et al. 2015 |
-| `wanda` | \|W_ij\| · ‖X_j‖₂ | each output row i | ⌊s·d_in⌋ | Sun et al. 2024 |
-| `wanda-c4` | as `wanda` | each output row i | ⌊s·d_in⌋ | Sun et al. 2024 |
-| `wanda-in` | as `wanda` | each output row i | ⌊s·d_in⌋ | Sun et al. 2024 |
+| `wanda-c4` (Qwen3) / `wanda-in` (DINOv3) | \|W_ij\| · ‖X_j‖₂ (Wanda, calibrated on C4 / ImageNet) | each output row i | ⌊s·d_in⌋ | Sun et al. 2024 |
 | `zero` | — | — | all (s = 1) | embeddings-only baseline |
 
 - **random.** One CPU `torch.Generator` seeded with `seed` is consumed sequentially over layers in
@@ -80,9 +78,7 @@ Removes whole MLP intermediate channels (neurons). Attention is untouched.
 |---|---|---|
 | `ch-random` | U(0,1), seeds 0–2 | — |
 | `ch-magnitude` | L2 norm of all of the channel's weights (gate/up rows + down column) | — |
-| `ch-wanda` | ‖X_j‖₂ · Σ_i \|W_down[i, j]\| (Wanda-sp, An et al. 2024); X_j = channel activation entering `down_proj` | WIT |
-| `ch-wanda-c4` | as `ch-wanda` (Qwen3 only) | C4 |
-| `ch-wanda-in` | as `ch-wanda` (DINOv3 only) | ImageNet |
+| `ch-wanda-c4` (Qwen3) / `ch-wanda-in` (DINOv3) | ‖X_j‖₂ · ‖W_down[:, j]‖₂ (Wanda-sp style, An et al. 2024); X_j = channel activation entering `down_proj` | C4 / ImageNet |
 | `ch-zero` | — (c = 1) | — |
 
 The Wanda variants use the same calibration batches and the same one-pass dense-model activation norms as their
@@ -92,14 +88,12 @@ unstructured counterparts.
 
 | method | modality | data | size |
 |---|---|---|---|
-| `wanda` | language | WIT captions (`minhuh/prh`, `wit_4096`): the first 128 in dataset order that are not in the eval set `wit_1024` | 128 captions, batch size 1 (no padding tokens in the norms), ≈ a few thousand tokens |
-| `wanda` | vision | the same 128 WIT pairs' images, through the model's HF image processor | 128 images, batch size 16 |
 | `wanda-c4` | language only | `allenai/c4` `en/c4-train.00000-of-01024`: sample documents uniformly (`random.Random(0)`), keep those longer than 2048 tokens, take one uniformly placed 2048-token window from each | 128 × 2048 = 262,144 tokens (as Sun et al.) |
 | `wanda-in` | vision only | ImageNet-1k (`ILSVRC/imagenet-1k`) train shard `train-00293-of-00294`: 128 images sampled uniformly (`random.Random(0)`), through the model's HF image processor | 128 images, batch size 16 |
 
 Calibration pairs never overlap any alignment eval set (sets 0–2, `calib.eval_set`).
-WIT calibration is in-distribution for the alignment eval. C4 (LLMs) and ImageNet (ViTs) are out of sample for
-it. C4 matches the reference setup. The ImageNet calibration shard is disjoint from the ImageNet k-NN bank (train shards
+C4 (LLMs) and ImageNet (ViTs) are out of sample for the alignment eval (WIT). C4 matches the reference setup.
+Wanda calibrated on WIT pairs (`wanda`, `ch-wanda`) was dropped on 2026-12-10. The ImageNet calibration shard is disjoint from the ImageNet k-NN bank (train shards
 0–11) and queries (val).
 
 ## Reproducibility

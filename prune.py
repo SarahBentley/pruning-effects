@@ -3,9 +3,10 @@ spec in pruning_spec.md), keeping the method names and call signature used by ex
 eval_imagenet.py.
 
 Method name -> shared-library method (calibration data is chosen by calib.batches from the name):
-  random / magnitude / wanda          -> same
+  random / magnitude                  -> same
   wanda-c4 / wanda-in                 -> wanda, calibrated on C4 / ImageNet train images
-  ch-random / ch-magnitude / ch-wanda -> same (ch-wanda-c4 / ch-wanda-in: ch-wanda on C4 / ImageNet)
+  ch-random / ch-magnitude            -> same
+  ch-wanda-c4 / ch-wanda-in           -> ch-wanda, calibrated on C4 / ImageNet train images
   zero    -> every block weight matrix zeroed (any unstructured method at sparsity 1.0)
   ch-zero -> every MLP channel removed: attention-only blocks (any channel method at c = 1.0)
 For ch-* methods `sparsity` is c, the fraction of MLP channels removed in every block.
@@ -15,9 +16,9 @@ listed in pruning_spec.md ("Changes needed in each branch").
 """
 import standardized_pruning as sp
 
-METHODS = ["none", "random", "magnitude", "wanda", "wanda-c4", "wanda-in", "zero",
-           "ch-random", "ch-magnitude", "ch-wanda", "ch-wanda-c4", "ch-wanda-in", "ch-zero"]
-CALIBRATED = {"wanda", "wanda-c4", "wanda-in", "ch-wanda", "ch-wanda-c4", "ch-wanda-in"}
+METHODS = ["none", "random", "magnitude", "wanda-c4", "wanda-in", "zero",
+           "ch-random", "ch-magnitude", "ch-wanda-c4", "ch-wanda-in", "ch-zero"]
+CALIBRATED = {"wanda-c4", "wanda-in", "ch-wanda-c4", "ch-wanda-in"}
 SPARSITIES = sp.SPARSITIES
 
 

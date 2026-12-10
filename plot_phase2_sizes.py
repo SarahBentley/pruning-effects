@@ -47,12 +47,12 @@ ACCENT_VIT = "#1b64be"  # ... and on DINOv3 figures (contrasts with the orange D
 RAMP6 = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96", "#0e3d7e"]  # Qwen3 sizes, ordinal, light = small
 CAT6 = ["#0077BB", "#EE7733", "#009988", "#CC3311", "#33BBEE", "#EE3377"]  # Pareto figures: distinct size colours
 RAMP6_VIT = ["#fdc38d", "#fca65c", "#f8862f", "#e8690f", "#c4520a", "#9a3f08"]  # DINOv3 sizes (orange)
-# one figure per row (unstructured | MLP channel); columns: magnitude | out-of-sample Wanda | random.
-# Wanda-WIT (paired) is still fitted and written to the CSVs, just not drawn.
+# one figure per row (unstructured | MLP channel); columns: magnitude | Wanda (C4 / ImageNet calibration) | random.
+REMOVED = ("wanda", "ch-wanda")  # Wanda calibrated on WIT: a removed method; old rows in the CSVs are ignored
 GRID_LLM = [["magnitude", "wanda-c4", "random"], ["ch-magnitude", "ch-wanda-c4", "ch-random"]]
 GRID_VIT = [["magnitude", "wanda-in", "random"], ["ch-magnitude", "ch-wanda-in", "ch-random"]]
 ROWS = ("", "_channel")  # figure-name suffix per grid row
-LABEL = {"magnitude": "magnitude", "random": "random", "wanda": "Wanda-WIT (paired)", "wanda-c4": "Wanda-C4",
+LABEL = {"magnitude": "magnitude", "random": "random", "wanda-c4": "Wanda-C4",
          "wanda-in": "Wanda-IN"}
 NICE = {"qwen3-0.6b": "0.6B", "qwen3-1.7b": "1.7B", "qwen3-4b": "4B", "qwen3-8b": "8B", "qwen3-14b": "14B",
         "dinov3-vits16": "S", "dinov3-vits16plus": "S+", "dinov3-vitb16": "B", "dinov3-vitl16": "L",
@@ -385,7 +385,7 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits):
 
 
 def common(df):
-    df = df[df.metric == args.metric]
+    df = df[(df.metric == args.metric) & ~df.method_x.isin(REMOVED)]
     return df.rename(columns={"model_x": "model", "method_x": "method", "sparsity_x": "sparsity_c",
                               "achieved_sparsity_x": "sparsity", "seed_x": "seed"})
 

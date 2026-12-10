@@ -18,7 +18,7 @@ Part of the 6.5940 final project (representational-similarity branch).
 | `extract.py` | prune a model and cache features → `features/<model>/<method>_s<sparsity>_seed<seed>.pt` |
 | `evals.py` | WikiText-2 perplexity + bits-per-byte (LLMs), run inside `extract.py` |
 | `align.py` | score feature files against each other → appends to `results/alignment.csv` (`--overwrite` to replace) |
-| `calib.py` | Wanda calibration batches: WIT (`wanda`) or C4 (`wanda-c4`, as in Sun et al.) |
+| `calib.py` | Wanda calibration batches: C4 (`wanda-c4`, as in Sun et al.) or ImageNet train images (`wanda-in`); eval sets |
 | `eval_imagenet.py` | ImageNet k-NN top-1 for (pruned) vision models → `results/imagenet/<model>/<method>.csv` |
 | `plot_phase2_sizes.py` | phase-2 figures (sparsity, capability, Pareto) and derived CSVs (collapse, capability line, frontier) |
 | `plot_phase1.py` | phase-1 figure: alignment vs. LM score (Huh et al. Fig. 3) + LLM×ViT grid |
@@ -58,7 +58,7 @@ sbatch slurm/phase2_extras.sbatch   # embeddings-only baseline, dense pairs on s
 python plot_phase2_sizes.py && python plot_phase2_sizes.py --metric cka
 ```
 
-Configs per model (98): magnitude, Wanda (WIT, plus C4 for Qwen3 / ImageNet for DINOv3), random (3 seeds), and the
+Configs per model (82): magnitude, Wanda (calibrated on C4 for Qwen3 / ImageNet for DINOv3), random (3 seeds), and the
 MLP-channel versions of each, at sparsity 5, 10, 15, 20, 25, 50, 75, 90%, plus `zero` and `ch-zero`. Eval set 0 for
 all 11 models; sets 1/2 (error bars) and COCO-5k (robustness) for Qwen3-14B and DINOv3 ViT-7B. Write-up:
 `results/reports/phase2.md`. Pre-standardization results: `results_legacy/`.

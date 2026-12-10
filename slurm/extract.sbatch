@@ -1,6 +1,6 @@
 #!/bin/bash -l
 # One (model, method, sparsity) per job. Usage:
-#   sbatch slurm/extract.sbatch --model qwen3-0.6b --method wanda --sparsity 0.5
+#   sbatch slurm/extract.sbatch --model qwen3-0.6b --method wanda-c4 --sparsity 0.5
 #SBATCH -J extract
 #SBATCH -p mit_normal_gpu        # check `sinfo` for your allocation's GPU partition
 #SBATCH --gres=gpu:1

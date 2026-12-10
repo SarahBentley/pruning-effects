@@ -68,7 +68,7 @@ fi
 # --- 2. submit ---------------------------------------------------------------------------------
 jobs_for() {  # one job per entry; "method:seed" pins one seed
   local x=$([[ $1 == qwen3-* ]] && echo c4 || echo in)
-  echo "magnitude wanda wanda-$x ch-magnitude ch-wanda ch-wanda-$x" \
+  echo "magnitude wanda-$x ch-magnitude ch-wanda-$x" \
        "random:0 random:1 random:2 ch-random:0 ch-random:1 ch-random:2 zero+ch-zero"
 }
 submit_model() {  # submit_model <prefix> <export extra> <script> <model> <sbatch args...>  -> job ids
