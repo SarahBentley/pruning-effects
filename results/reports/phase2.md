@@ -353,6 +353,26 @@ CKA versions:
 ![DINOv3, unstructured (CKA)](../../figures/phase2_dualaxis_vit_cka.png)
 ![DINOv3, channel (CKA)](../../figures/phase2_dualaxis_vit_channel_cka.png)
 
+### Alignment vs. perplexity (Qwen3)
+
+Same data as above with sparsity taken out: x = WikiText-2 perplexity (log scale; top axis = cross-entropy, nats per
+token), y = alignment with dense ViT-7B at the fixed layers, eval set 0. One panel per model size, colour = pruning
+method; solid = unstructured, dashed = MLP channel. Each line runs from the dense model (star) through 5% → 90%
+sparsity. Random: mean over 3 seeds (of alignment and of cross-entropy). `plot_ppl_alignment.py`.
+
+![Qwen3: alignment vs. perplexity, by method and size](../../figures/phase2_ppl_alignment_mutual_knn.png)
+
+- **Alignment is not a function of perplexity alone: the pruning method matters.** At the same perplexity, magnitude
+  pruning keeps much more alignment than Wanda-C4 or random. Qwen3-14B at perplexity ≈ 300: magnitude 0.158,
+  Wanda-C4 and random 0.08–0.09.
+- **The gap grows with size.** On Qwen3-0.6B the methods lie close to one curve; on 8B and 14B the magnitude curves
+  (blue) run far right before they fall.
+- **Channel Wanda-C4 is the opposite extreme:** on Qwen3-0.6B alignment drops from 0.12 to 0.05 while perplexity is
+  still under 100.
+- Every method ends at the same floor (≈ 0.02–0.03) once perplexity passes ≈ 10⁵.
+
+![Qwen3: alignment (CKA) vs. perplexity](../../figures/phase2_ppl_alignment_cka.png)
+
 ### Fixed layers vs. max over layers
 
 Every cross-modal score is computed two ways (Setup): **max** over all layer pairs, as in Huh et al., and **fixed** at
@@ -547,6 +567,7 @@ set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual 
 - `results/imagenet/<model>/<method>.csv`
 - `figures/phase2_{sparsity,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
 - `figures/phase2_dualaxis_{llm,vit}[_channel]_{mutual_knn,cka}.png` (`plot_dualaxis.py`)
+- `figures/phase2_ppl_alignment_{mutual_knn,cka}.png` (`plot_ppl_alignment.py`)
 - `results/phase2_capability_line_{mutual_knn,cka}.csv`, `results/phase2_collapse_{mutual_knn,cka}.csv`
 - `results/phase2_frontier_{mutual_knn,cka}.csv`, `results/param_counts.csv` (`param_counts.py`)
 - Jobs: `slurm/manage.py` (extraction, ImageNet, alignment), `slurm/phase2_extras.sbatch` (dense pairs on sets 1/2/coco5k, embeddings-only, k = 5/20)
