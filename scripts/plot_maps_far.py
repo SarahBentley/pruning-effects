@@ -1,6 +1,6 @@
 """Wide view of the reconstructed maps (Vafa et al. 2024 / mapping/make_maps.py "far" view: every
-edge, real or false, in faint black on Leaflet's grey background), with the area shown in
-maps_zoom_wanda outlined in red.
+edge on Leaflet's grey background; real streets black, false streets lightsalmon -> firebrick as in
+maps_zoom_wanda), with the area shown in maps_zoom_wanda outlined in blue.
 
   python scripts/plot_maps_far.py
 Writes results/figures/maps_far_wanda.{png,pdf}.
@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
 from matplotlib.collections import LineCollection
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Rectangle
 
 sns.set_theme(context='talk', style='white')
@@ -22,6 +23,7 @@ FAR_LAT, FAR_LON = (40.702, 40.800), (-74.022, -73.933)         # make_maps.py f
 ZOOM_LON, ZOOM_LAT = (-74.0115, -73.9895), (40.7115, 40.7225)   # as in plot_maps_zoom.py
 ASPECT = 1 / np.cos(np.radians(40.75))
 BG = '#dddddd'
+NEW_CMAP = LinearSegmentedColormap.from_list('new', ['lightsalmon', 'firebrick'])  # as in plot_maps_zoom
 
 
 def curve(lat1, lon1, lat2, lon2, direction, n=30):
@@ -46,10 +48,14 @@ for ax, (name, label) in zip(axes, RUNS):
     elif d['edge_type'] == 'new':
       new_curves.append(curve(la1, lo1, la2, lo2, d['direction']))
   ax.set_facecolor(BG)
-  ax.add_collection(LineCollection(true_segs, colors='black', linewidths=0.5, alpha=0.3))
-  ax.add_collection(LineCollection(new_curves, colors='black', linewidths=0.4, alpha=0.3))
+  ax.add_collection(LineCollection(true_segs, colors='black', linewidths=0.5, alpha=0.5))
+  segs = [np.stack([c[:-1], c[1:]], 1) for c in new_curves]
+  if segs:                                   # false streets: lightsalmon -> firebrick, as in the zoom view
+    lc = LineCollection(np.concatenate(segs), cmap=NEW_CMAP, linewidths=0.5, alpha=0.6)
+    lc.set_array(np.concatenate([np.linspace(0, 1, len(c) - 1) for c in new_curves]))
+    ax.add_collection(lc)
   ax.add_patch(Rectangle((ZOOM_LON[0], ZOOM_LAT[0]), np.diff(ZOOM_LON)[0], np.diff(ZOOM_LAT)[0],
-                         fill=False, ec='firebrick', lw=2.5, zorder=5))
+                         fill=False, ec='#257de0', lw=2.5, zorder=5))
   ax.set_xlim(*FAR_LON)
   ax.set_ylim(*FAR_LAT)
   ax.set_aspect(ASPECT)

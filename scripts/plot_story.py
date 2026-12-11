@@ -15,15 +15,12 @@ import math
 import os
 from collections import defaultdict
 
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-import seaborn as sns
+import sys
 
-OUT = 'results/figures'
-sns.set_theme(context='talk', style='whitegrid')
-plt.rcParams.update({'axes.spines.top': False, 'axes.spines.right': False, 'legend.frameon': False})
-LW, MS = 3.2, 10
+import matplotlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from figstyle import LW, METHODS, METRIC_STYLE, MS, plt, save  # noqa: E402  (talk style, poster palette)
 
 
 def fnum(x):
@@ -78,18 +75,8 @@ def style_axes(ax, ylabel):
   ax.set_ylabel(ylabel)
 
 
-def save(fig, name):
-  for ext in ('png', 'pdf'):
-    fig.savefig(os.path.join(OUT, f'{name}.{ext}'), dpi=300, bbox_inches='tight')
-  print('wrote', os.path.join(OUT, name + '.{png,pdf}'))
-
-
 # ---------- Effect of Wanda pruning on each world-model metric ----------
-METRICS = [  # key, label, color, marker, linestyle
-    ('next_token', 'Next-Token Accuracy\n(top move legal)', '#257de0', 'o', '--'),
-    ('compression_precision', 'Compression Precision', '#f47230', 's', '-'),
-    ('distinction_precision', 'Distinction Precision', '#d49a00', 'D', '-'),
-]
+METRICS = [(k, *METRIC_STYLE[k]) for k in ('next_token', 'compression_precision', 'distinction_precision')]
 fig, ax = plt.subplots(figsize=(9.5, 5.4))
 for key, label, color, marker, ls in METRICS:
   base = fnum(dense[key])                     # each metric as a proportion of the unpruned model's value
@@ -115,14 +102,6 @@ fig.tight_layout()
 save(fig, 'story_metrics')
 
 # ---------- Which pruning method preserves the world model ----------
-METHODS = [  # id, label, color, marker, linestyle
-    ('random', 'Random', '#257de0', 'o', '-'),
-    ('magnitude', 'Magnitude', '#f47230', 's', '-'),
-    ('wanda', 'Wanda', '#f2a600', 'v', '-'),
-    ('ch-random', 'Channel (random)', '#00b894', '^', '--'),
-    ('ch-magnitude', 'Channel (magnitude)', '#ee7fac', 'D', '--'),
-    ('ch-wanda', 'Channel (Wanda)', '#008a17', 'P', '--'),
-]
 fig, axes = plt.subplots(1, 2, figsize=(16, 6.8), sharex=True)
 for ax, (key, ylabel) in zip(axes, [('compression_precision', 'Compression Precision'),
                                     ('distinction_recall', 'Distinction Recall')]):

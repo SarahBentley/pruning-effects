@@ -12,31 +12,24 @@ import csv
 import json
 import os
 
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
+import sys
+
 from matplotlib.lines import Line2D
 
-OUT = 'results/figures'
-INK, INK2, GRID = '#1f1f1f', '#6b6b6b', '#e6e6e6'
-COLLAPSE = 0.1
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from figstyle import METHOD_STYLE, UNPRUNED, plt, save  # noqa: E402
+
 TAIL = '__ft1000k_lr0.0001_rs0'
 # one-shot run, retrain run, step0 key (old names), label, color, marker, linestyle
 MODELS = [
-    ('dense', 'dense' + TAIL, 'dense' + TAIL, 'Dense (control)', INK2, 'o', '-'),
-    ('wanda_s75_seed0', 'wanda_s75_seed0' + TAIL, 'wanda_output_s75_seed0' + TAIL, 'Wanda 75%', '#f2a600', 'o', '-'),
+    ('dense', 'dense' + TAIL, 'dense' + TAIL, 'Unpruned', UNPRUNED, 'o', '-'),
+    ('wanda_s75_seed0', 'wanda_s75_seed0' + TAIL, 'wanda_output_s75_seed0' + TAIL, 'Wanda 75%', METHOD_STYLE['wanda'][1], 'o', '-'),
     ('ch-magnitude_s75_seed0', 'ch-magnitude_s75_seed0' + TAIL, 'channel_magnitude_s75_seed0' + TAIL,
-     'Channel (magnitude) 75%', '#ee7fac', 'o', '-'),
-    ('wanda_s90_seed0', 'wanda_s90_seed0' + TAIL, 'wanda_output_s90_seed0' + TAIL, 'Wanda 90%', '#f2a600', 's', '--'),
+     'Channel (Magnitude) 75%', METHOD_STYLE['ch-magnitude'][1], 'o', '-'),
+    ('wanda_s90_seed0', 'wanda_s90_seed0' + TAIL, 'wanda_output_s90_seed0' + TAIL, 'Wanda 90%', METHOD_STYLE['wanda'][1], 's', '--'),
     ('ch-magnitude_s90_seed0', 'ch-magnitude_s90_seed0' + TAIL, 'channel_magnitude_s90_seed0' + TAIL,
-     'Channel (magnitude) 90%', '#ee7fac', 's', '--'),
+     'Channel (Magnitude) 90%', METHOD_STYLE['ch-magnitude'][1], 's', '--'),
 ]
-plt.rcParams.update({
-    'font.size': 9, 'axes.edgecolor': INK2, 'axes.labelcolor': INK, 'xtick.color': INK2,
-    'ytick.color': INK2, 'axes.spines.top': False, 'axes.spines.right': False,
-    'axes.grid': True, 'grid.color': GRID, 'grid.linewidth': 0.6, 'legend.frameon': False,
-})
-
 summary = {r['run']: r for r in csv.DictReader(open('results/summary.csv'))}
 step0 = json.load(open('results/targeted/step0_illegal_moves.json'))
 
@@ -54,7 +47,7 @@ def num(x):
 
 
 def points(model, metric):
-  """[(x, value, se, collapsed)] for x in 0 (one-shot), 0.5, 1 (M routes)."""
+  """[(x, value, se, None)] for x in 0 (one-shot), 0.5, 1 (M routes)."""
   one, ret, s0 = model[:3]
   r = summary[one]
   pts = []
@@ -85,55 +78,31 @@ def points(model, metric):
     pts.append((0, num(r['detour_least_likely_p0.75']), num(r['detour_least_likely_p0.75_std']), None))
     d = rj(ret, 'at1000k', 'detour_least_likely_p0.75')
     pts.append((1.0, d['valid_traversal'], d['std'], None))
-  # collapsed = valid traversals < 0.1 at that point
-  trav = {0: num(r['valid_traversal'])}
-  for x, at in ((0.5, 'at500k'), (1.0, 'at1000k')):
-    d = rj(ret, at, 'traversal')
-    trav[x] = d['valid_traversal'] if d else None
-  return [(x, v, se, (trav.get(x) is not None and trav[x] < COLLAPSE)) for x, v, se, _ in pts]
+  return pts
 
 
-PANELS = [('next_token', 'Next-token test (valid)'), ('compression', 'Compression precision'),
-          ('precision', 'Distinction precision'), ('recall', 'Distinction recall'),
-          ('sampled', 'Valid sampled routes'), ('detour', 'Adversarial detours, p = 0.75')]
-fig, axes = plt.subplots(2, 3, figsize=(10, 6.2))
+PANELS = [('next_token', 'Next-Token Accuracy'), ('compression', 'Compression Precision'),
+          ('precision', 'Distinction Precision'), ('recall', 'Distinction Recall'),
+          ('sampled', 'Valid Sampled Routes'), ('detour', 'Adversarial Detours')]
+LW, MS = 2.6, 9
+fig, axes = plt.subplots(2, 3, figsize=(18, 10.5))
 for i, (ax, (metric, title)) in enumerate(zip(axes.flat, PANELS)):
   for k, m in enumerate(MODELS):
     label, color, marker, ls = m[3:]
-    dx = (k - 2) * 0.025                        # dodge so coinciding points stay visible
-    pts = [(x + dx, v, se, c) for x, v, se, c in points(m, metric)]
-    xs, vs, ses, col = zip(*pts)
+    dx = (k - 2) * 0.02                         # small dodge so coinciding points stay visible
+    pts = [(x + dx, v, se) for x, v, se, _ in points(m, metric)]
+    xs, vs, ses = zip(*pts)
     z = 2 if m[0] == 'dense' else 3
-    for (x0, v0, *_), (x1, v1, *_) in zip(pts, pts[1:]):
-      gap = x1 - x0 > 0.75                      # no 0.5M measurement: dotted connector
-      ax.plot([x0, x1], [v0, v1], color=color, ls=':' if gap else ls, lw=1.3 if gap else 2, zorder=z)
-    for x, v, se, c in pts:
-      if se:
-        ax.errorbar(x, v, yerr=se, color=color, lw=1, capsize=0, zorder=z)
-      ax.plot(x, v, ls='none', marker=marker, ms=6.5 if c else 5.5, zorder=z + 1,
-              markerfacecolor='white' if c else color, markeredgecolor=color if c else 'white',
-              markeredgewidth=1.6 if c else 0.8)
-  ax.set_title(title, color=INK, fontsize=9.5, loc='left')
-  ax.set_xticks([0, 0.5, 1.0], ['0\n(one-shot)', '0.5M', '1M'])
+    ax.errorbar(xs, vs, yerr=[s or 0 for s in ses], color=color, ls=ls, lw=LW, marker=marker, ms=MS,
+                markeredgecolor='white', markeredgewidth=1.2, elinewidth=1.5, capsize=0, zorder=z)
+  ax.set_title(title, fontweight='bold')
+  ax.set_xticks([0, 0.5, 1.0], ['0', '0.5M', '1M'])
   ax.set_xlim(-0.08, 1.08)
   ax.set_ylim(-0.03, 1.05)
   if i >= 3:
-    ax.set_xlabel('Routes of retraining', color=INK2)
-
-handles = [Line2D([], [], color=m[4], ls=m[6], lw=2, marker=m[5], ms=5.5, markeredgecolor='white',
-                  markeredgewidth=0.8, label=m[3]) for m in MODELS]
-fig.legend(handles=handles, loc='upper center', ncol=5, fontsize=7.5, handlelength=2.2, columnspacing=1.2, bbox_to_anchor=(0.5, 0.965))
-fig.suptitle('World-model metrics before and after retraining with the pruning mask fixed',
-             x=0.01, y=1.01, ha='left', fontsize=10.5, color=INK)
-fig.tight_layout(rect=(0, 0.05, 1, 0.9), h_pad=1.5)
-fig.subplots_adjust(top=0.87)
-fig.text(0.01, 0.005,
-         'All five models end at the same validation loss (0.420-0.421). Hollow markers: collapsed models '
-         '(valid traversals < 0.1),\nwhose world-model scores are vacuous. One retraining seed per model; bars = ±1 SE. '
-         'Sampled routes and detours were measured one-shot and after 1M routes\nonly; dotted lines skip the unmeasured 0.5M point. '
-         'Compression and distinction at 0.5M use 300 trials (1000 otherwise).\n'
-         'Points are offset slightly left/right so models with equal values stay visible.',
-         color=INK2, fontsize=7.5, ha='left', va='bottom')
-for ext in ('png', 'pdf'):
-  fig.savefig(os.path.join(OUT, f'retraining.{ext}'), dpi=200, bbox_inches='tight')
-print('wrote', os.path.join(OUT, 'retraining.{png,pdf}'))
+    ax.set_xlabel('Retraining Routes')
+handles = [Line2D([], [], color=m[4], ls=m[6], lw=LW, marker=m[5], ms=MS, markeredgecolor='white',
+                  markeredgewidth=1.2, label=m[3]) for m in MODELS]
+fig.legend(handles=handles, loc='upper center', ncol=5, bbox_to_anchor=(0.5, 1.05), handlelength=2.4)
+fig.tight_layout(h_pad=1.8, w_pad=1.5)
+save(fig, 'retraining')
