@@ -69,10 +69,10 @@ def figure(ch):
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense"),
           Line2D([], [], color=MUTED, lw=1, ls=":", label="chance (25%)")]
     fig.supxlabel("HellaSwag zero-shot accuracy (%)", fontsize=9.5)
-    fig.supylabel(f"dense vision model (DINOv3-7B) alignment ({MNAME})", fontsize=9.5)
+    fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
     leg_ax.axis("off")
     leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
-    fig.suptitle("Pruned Language Model Alignment vs HellaSwag Accuracy" + (" (MLP Channel Pruning)" if ch else ""),
+    fig.suptitle("Pruned Language Model Alignment vs HellaSwag Accuracy" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense vision model (DINOv3-7B)",
                  fontsize=11)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/phase2_hs_alignment{'_channel' if ch else ''}_{MET}.png"

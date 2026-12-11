@@ -402,8 +402,8 @@ Vd = prep(V, dv, "imagenet_knn_top1", lambda x, x0: x / x0)
 sp_out, cap_out = [], []
 
 
-SPARSITY_TITLE = {"llm": "Pruned Language vs Dense Vision Model Alignment",
-                  "vit": "Pruned Vision vs Dense Language Model Alignment"}
+SPARSITY_TITLE = {"llm": f"Pruned Language vs Dense Vision Model (DINOv3-{NICE[args.vit]}) Alignment",
+                  "vit": f"Pruned Vision vs Dense Language Model (Qwen3-{NICE[args.llm]}) Alignment"}
 
 
 def sparsity_combined(parts, name):

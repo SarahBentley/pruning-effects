@@ -45,7 +45,7 @@ col = f"{args.metric}_fixed"
 fig, axes = plt.subplots(len(LRS), 2, figsize=(11, 3.6 * len(LRS)), layout="constrained", sharex=True)
 for row, (lr, sfx) in enumerate(LRS):
     R = runs[sfx]
-    for c, (y, ylab, log) in enumerate(((col, f"dense vision model (DINOv3-7B) alignment ({MNAME})", False),
+    for c, (y, ylab, log) in enumerate(((col, f"alignment ({MNAME})", False),
                                         ("wikitext_ppl", "WikiText-2 perplexity (log)", True))):
         ax = axes[row, c]
         for k, colr, name in (("d06", C06, "dense Qwen3-0.6B"), ("d17", C17, "dense Qwen3-1.7B")):
@@ -77,7 +77,7 @@ for row, (lr, sfx) in enumerate(LRS):
             ax.set_xlabel("continued-training tokens (FineWeb-Edu)")
 h, l = axes[0, 0].get_legend_handles_labels()
 fig.legend(h, l, loc="outside lower center", ncol=2, frameon=False, fontsize=8)
-fig.suptitle("Recovering alignment after pruning: Qwen3-1.7B pruned to Qwen3-0.6B's size, then trained", fontsize=10)
+fig.suptitle("Recovering alignment after pruning: Qwen3-1.7B pruned to Qwen3-0.6B's size, then trained\nalignment with dense vision model (DINOv3-7B)", fontsize=10)
 os.makedirs("figures", exist_ok=True)
 out = f"figures/recover_{args.metric}.png"
 for ext in ("png", "pdf"):
