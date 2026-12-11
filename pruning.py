@@ -34,8 +34,10 @@ LEGACY_NAMES = {'wanda_output': 'wanda', 'channel_magnitude': 'ch-magnitude', 'c
 # Targeted pruning (targeted.py, EXPERIMENTS.md "Targeted pruning"): sparsity = fraction of units
 # (MLP neurons or attention heads) removed, ranked across the whole model. taylor_* = least important
 # units (the matched baseline); targeted_* = the most harmful half of the 2x least important units.
-NEURON_METHODS = ['taylor_neuron', 'targeted_neuron']
-HEAD_METHODS = ['taylor_head', 'targeted_head']
+# harm_* (2026-12-11): the k units with the largest B, no cost restriction (retraining repairs next-token);
+# rand_*: k random units (CPU generator, `seed`), the size-matched control for harm_*.
+NEURON_METHODS = ['taylor_neuron', 'targeted_neuron', 'harm_neuron', 'rand_neuron']
+HEAD_METHODS = ['taylor_head', 'targeted_head', 'harm_head', 'rand_head']
 TARGETED_METHODS = NEURON_METHODS + HEAD_METHODS
 MASKED_METHODS = SHARED_METHODS + HEAD_METHODS     # zeroed weights; retraining keeps them with masks
 METHODS = ['none'] + SHARED_METHODS + TARGETED_METHODS
@@ -149,13 +151,15 @@ def prune_heads(model, order, shape):
           'heads_removed_per_layer': removed.view(L, H).sum(1).tolist()}
 
 
-def targeted_removal(method, frac, path=None):
+def targeted_removal(method, frac, path=None, seed=0):
   """Flat indices (over [n_layer, n_units]) of the units to remove, and the [n_layer, n_units] shape.
 
   Baseline (taylor_*): the k = round(frac * total) units with the lowest importance R.
   Targeted (targeted_*), "cheap pool": take the 2k units with the lowest R, then remove the k of
   them with the largest benefit B (removal most reduces the bad behavior). Targeted pruning thus
   only ever removes units the baseline also considers cheap; it differs only in which cheap units go.
+  Harm (harm_*): the k units with the largest B, whatever their R.
+  Random (rand_*): k units drawn uniformly at random (CPU generator seeded with `seed`).
   (A first design, S = z(R) - z(B), was dropped before any evaluation: the heavy-tailed B term
   dominated and it removed units more important than average. See EXPERIMENTS.md, step 1.)
   """
@@ -169,6 +173,10 @@ def targeted_removal(method, frac, path=None):
   order = torch.argsort(R.flatten())
   if method.startswith('taylor'):
     return order[:k], R.shape
+  if method.startswith('harm'):
+    return torch.argsort(B.flatten(), descending=True, stable=True)[:k], R.shape
+  if method.startswith('rand'):
+    return torch.randperm(R.numel(), generator=torch.Generator().manual_seed(seed))[:k], R.shape
   pool = order[:min(2 * k, R.numel())]
   return pool[torch.argsort(B.flatten()[pool], descending=True)[:k]], R.shape
 
@@ -217,9 +225,9 @@ def prune_model(model, method, sparsity, seed=0, data='random-walks', num_calib=
       extra = {k: rep[k] for k in ('block_weight_sparsity', 'mlp_weight_sparsity', 'non_mlp_weight_sparsity')}
       extra['pruning_library'] = 'standardized_pruning.py'
     elif method in NEURON_METHODS:
-      extra = prune_neurons_global(model, *targeted_removal(method, sparsity))
+      extra = prune_neurons_global(model, *targeted_removal(method, sparsity, seed=seed))
     else:
-      extra = prune_heads(model, *targeted_removal(method, sparsity))
+      extra = prune_heads(model, *targeted_removal(method, sparsity, seed=seed))
   after = count_block_weights(model)
 
   def frac_removed(groups):

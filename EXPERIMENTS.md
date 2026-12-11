@@ -627,3 +627,39 @@ at 1000 trials.
    - Score-based channel selection protects the world model compared with random selection.
 4. **High compression at 75–90% random (0.85–0.99) is vacuous.** Those models complete almost no valid
    walks, and their distinction recall is ≈ 0.01.
+
+## Follow-ups to targeted pruning (2026-12-11, decided before any results)
+
+### 1. Harmful units without the cost restriction, then retraining
+
+Rationale: the false-road score B and the cost score R are uncorrelated (r = 0.02), so the
+cheap-unit pool contained no harmful units. Retraining restores next-token accuracy and validation
+loss within about 100k routes, even from 75% sparsity. So we now remove the most harmful units
+regardless of cost and let retraining repair next-token prediction.
+
+- New selection rules (`pruning.py`):
+  - `harm_neuron` / `harm_head`: the k units with the largest B (same scores as before, `results/targeted/scores.pt`).
+  - `rand_neuron` / `rand_head`: k random units (CPU generator, seed). This is the size-matched control.
+- **Step A, one-shot screen** (job 32643028, `scripts/conditions_harm_screen.txt`, 24 runs, output in
+  `results/targeted/screen_harm/`):
+  - fractions 0.5, 1, 2 and 5% of units;
+  - harm at seed 0; random at seeds 0 and 1;
+  - metrics as in the first screen: next-token, illegal moves, sampled routes, traversal, and
+    compression and distinction with 300 trials. The comparator is `results/targeted/screen/dense`.
+- **Decision rule for step B (per unit type).** At some fraction, harm must beat **both** dense and
+  **both** random seeds on two counts:
+  - fewer teacher-forced illegal positions (ε = 0.01);
+  - fewer distinct sampled false roads.
+
+  If so, retrain harm and random (seed 0) at the fraction with the largest harm-vs-random reduction,
+  with the same 1M-route recipe. If no fraction qualifies, the score is not causal for false roads and
+  we stop.
+
+### 2. Does sparsity + retraining beat dense? Extra retraining seeds
+
+- After retraining, Wanda 75% compression is 0.476 vs. 0.439 for dense, with one seed each (about 1.5 SE).
+- Job 32643036 (`scripts/retrain_seeds.txt`) adds train seeds 1 and 2 for dense and Wanda 75%, same
+  recipe. A train seed sets the data order and dropout and is shared across methods, so comparisons
+  are paired.
+- Comparison: paired differences (Wanda 75% − dense) in compression, sampled-route validity and
+  adversarial detours at 1M routes, over 3 seeds.

@@ -118,4 +118,19 @@ for m0, m1, key in [('taylor_neuron', 'targeted_neuron', 'neuron'), ('taylor_hea
   pool = set(torch.argsort(sc[key]['R'].flatten())[:2 * len(b)].tolist())
   assert len(b) == len(t) and set(t.tolist()) <= pool, (m1, 'targeted must stay inside the cheap pool')
 print('cheap pool ok: targeted removals stay within the 2k least important units')
+# harm_*: exactly the k largest B; rand_*: seed-dependent, reproducible, k distinct units
+for key, harm, rnd in [('neuron', 'harm_neuron', 'rand_neuron'), ('head', 'harm_head', 'rand_head')]:
+  if key == 'neuron':
+    B = sc['neuron']['B'].flatten()
+  else:
+    C, D = sc['head']['C'], sc['head']['D']
+    B = (C / C.abs().mean() - D / D.abs().mean()).flatten()
+  h, _ = pruning.targeted_removal(harm, 0.25)
+  k = len(h)
+  assert set(h.tolist()) == set(torch.topk(B, k).indices.tolist()), harm
+  r0, _ = pruning.targeted_removal(rnd, 0.25, seed=0)
+  r0b, _ = pruning.targeted_removal(rnd, 0.25, seed=0)
+  r1, _ = pruning.targeted_removal(rnd, 0.25, seed=1)
+  assert torch.equal(r0, r0b) and not torch.equal(r0, r1) and len(set(r0.tolist())) == k, rnd
+print('harm / rand ok: harm = top-B units, rand reproducible per seed')
 print('ALL TESTS PASSED')
