@@ -7,10 +7,12 @@ next-token accuracy is still 95% of the unpruned model's, while compression prec
 2% of it (Figure 1). Every method shows this ordering: compression is always among the first metrics
 to fall, and next-token accuracy is always the last (Figure 4).
 
-The reason is that next-token accuracy only checks the most likely move. Pruning first adds small
-probabilities on illegal moves without changing that top choice. Under random pruning at 20%, the top
-move is still legal at 99.9% of steps, yet 23% of routes contain a step that gives an illegal move
-more than 1% probability (1.2% unpruned). Sampling and the world-model metrics detect exactly this.
+One possible explanation is that next-token accuracy only checks the most likely move, while pruning
+adds small probabilities to illegal moves without changing that top choice. Under random pruning at
+20%, the top move is still legal at 99.9% of steps, yet 23% of routes contain a step where a
+non-existent street gets more than 1% probability (1.2% unpruned). The world-model metrics, which use
+a 1% threshold, and sampled routes are sensitive to such probabilities, so they may degrade first.
+We have not tested whether these probabilities cause the drop in compression.
 
 The reconstructed maps make the damage visible (Figure 2). At 75% sparsity the model's map has 49%
 more false streets than the unpruned model's, while it still uses nearly all real streets. At 90%,
