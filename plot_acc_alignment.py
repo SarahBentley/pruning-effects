@@ -67,7 +67,7 @@ def figure(ch):
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
     fig.supxlabel("ImageNet k-NN top-1 accuracy (%)", fontsize=9.5)
-    fig.supylabel(f"alignment with dense Qwen3-14B ({MNAME})", fontsize=9.5)
+    fig.supylabel(f"dense language model (Qwen3-14B) alignment ({MNAME})", fontsize=9.5)
     fig.legend(handles=h, loc="upper center", bbox_to_anchor=(0.5, -0.005), ncol=4, frameon=False, fontsize=8.5)
     fig.suptitle("Pruned Vision Model Alignment vs ImageNet Accuracy" + (" (MLP Channel Pruning)" if ch else ""),
                  fontsize=11)

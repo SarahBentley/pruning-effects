@@ -65,7 +65,7 @@ def figure(ch):
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
     fig.supxlabel("WikiText-2 perplexity (log scale)", fontsize=9.5)
-    fig.supylabel(f"alignment with dense ViT-7B ({MNAME})", fontsize=9.5)
+    fig.supylabel(f"dense vision model (DINOv3-7B) alignment ({MNAME})", fontsize=9.5)
     leg_ax.axis("off")
     leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
     fig.suptitle("Pruned Language Model Alignment vs Perplexity" + (" (MLP Channel Pruning)" if ch else ""),

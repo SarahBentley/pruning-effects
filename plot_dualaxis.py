@@ -49,7 +49,7 @@ def family(fam):
         g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean"), perf=("wikitext_ppl_x", "median"))
         dense = p1[p1.model_y == "dinov3-vit7b16"].set_index("model_x")
         dense = pd.DataFrame({"align": dense.score, "perf": dense.wikitext_ppl_x})
-        return models, g, dense, "WikiText-2 perplexity (log, flipped)", "dense ViT-7B"
+        return models, g, dense, "WikiText-2 perplexity (log, flipped)", "the dense vision model (DINOv3-7B)"
     models = [m for m in NICE if m.startswith("dinov3")]
     d = pd.read_csv("results/phase2_cross_vit.csv")
     d = d[(d.metric == MET) & (d.model_y == "qwen3-14b")]
@@ -59,7 +59,7 @@ def family(fam):
     dense = p1[p1.model_x == "qwen3-14b"].set_index("model_y")
     dense = pd.DataFrame({"align": dense.score,
                           "perf": acc[acc.method == "none"].set_index("model").imagenet_knn_top1 * 100})
-    return models, g, dense, "ImageNet k-NN top-1 (%)", "dense Qwen3-14B"
+    return models, g, dense, "ImageNet k-NN top-1 (%)", "the dense language model (Qwen3-14B)"
 
 
 def figure(fam, channel):

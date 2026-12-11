@@ -45,7 +45,7 @@ col = f"{args.metric}_fixed"
 fig, axes = plt.subplots(len(LRS), 2, figsize=(11, 3.6 * len(LRS)), layout="constrained", sharex=True)
 for row, (lr, sfx) in enumerate(LRS):
     R = runs[sfx]
-    for c, (y, ylab, log) in enumerate(((col, f"alignment with dense ViT-7B ({MNAME})", False),
+    for c, (y, ylab, log) in enumerate(((col, f"dense vision model (DINOv3-7B) alignment ({MNAME})", False),
                                         ("wikitext_ppl", "WikiText-2 perplexity (log)", True))):
         ax = axes[row, c]
         for k, colr, name in (("d06", C06, "dense Qwen3-0.6B"), ("d17", C17, "dense Qwen3-1.7B")):
