@@ -63,6 +63,16 @@ def points(model, metric):
     for x, at in ((0.5, 'at500k'), (1.0, 'at1000k')):
       d = rj(ret, at, 'compression')
       pts.append((x, d['compression_precision'], d['std'], None))
+  elif metric == 'next_token':
+    pts.append((0, num(r['next_token']), num(r['next_token_std']), None))
+    for x, at in ((0.5, 'at500k'), (1.0, 'at1000k')):
+      d = rj(ret, at, 'next_token')
+      pts.append((x, d['next_token_valid'], d['std'], None))
+  elif metric == 'precision':
+    pts.append((0, num(r['distinction_precision']), num(r['distinction_precision_std']), None))
+    for x, at in ((0.5, 'at500k'), (1.0, 'at1000k')):
+      d = rj(ret, at, 'distinction')
+      pts.append((x, d['distinction_precision'], d['precision_std'], None))
   elif metric == 'recall':
     pts.append((0, num(r['distinction_recall']), num(r['distinction_recall_std']), None))
     for x, at in ((0.5, 'at500k'), (1.0, 'at1000k')):
@@ -83,10 +93,11 @@ def points(model, metric):
   return [(x, v, se, (trav.get(x) is not None and trav[x] < COLLAPSE)) for x, v, se, _ in pts]
 
 
-PANELS = [('compression', 'Compression precision'), ('recall', 'Distinction recall'),
+PANELS = [('next_token', 'Next-token test (valid)'), ('compression', 'Compression precision'),
+          ('precision', 'Distinction precision'), ('recall', 'Distinction recall'),
           ('sampled', 'Valid sampled routes'), ('detour', 'Adversarial detours, p = 0.75')]
-fig, axes = plt.subplots(1, 4, figsize=(12, 3.1))
-for ax, (metric, title) in zip(axes, PANELS):
+fig, axes = plt.subplots(2, 3, figsize=(10, 6.2))
+for i, (ax, (metric, title)) in enumerate(zip(axes.flat, PANELS)):
   for m in MODELS:
     label, color, marker, ls = m[3:]
     pts = points(m, metric)
@@ -105,19 +116,20 @@ for ax, (metric, title) in zip(axes, PANELS):
   ax.set_xticks([0, 0.5, 1.0], ['0\n(one-shot)', '0.5M', '1M'])
   ax.set_xlim(-0.08, 1.08)
   ax.set_ylim(-0.03, 1.05)
-  ax.set_xlabel('Routes of retraining', color=INK2)
+  if i >= 3:
+    ax.set_xlabel('Routes of retraining', color=INK2)
 
 handles = [Line2D([], [], color=m[4], ls=m[6], lw=2, marker=m[5], ms=5.5, markeredgecolor='white',
                   markeredgewidth=0.8, label=m[3]) for m in MODELS]
-fig.legend(handles=handles, loc='upper center', ncol=5, fontsize=8, bbox_to_anchor=(0.5, 0.97))
+fig.legend(handles=handles, loc='upper center', ncol=5, fontsize=7.5, handlelength=2.2, columnspacing=1.2, bbox_to_anchor=(0.5, 0.965))
 fig.suptitle('World-model metrics before and after retraining with the pruning mask fixed',
-             x=0.01, y=1.04, ha='left', fontsize=10.5, color=INK)
-fig.tight_layout(rect=(0, 0.07, 1, 0.9))
-fig.subplots_adjust(top=0.8)
+             x=0.01, y=1.01, ha='left', fontsize=10.5, color=INK)
+fig.tight_layout(rect=(0, 0.05, 1, 0.9), h_pad=1.5)
+fig.subplots_adjust(top=0.87)
 fig.text(0.01, 0.005,
          'All five models end at the same validation loss (0.420-0.421). Hollow markers: collapsed models '
-         '(valid traversals < 0.1), whose scores are vacuous. One retraining seed per model; bars = ±1 SE.\n'
-         'Sampled routes and detours were measured one-shot and after 1M routes only; dotted lines skip the unmeasured 0.5M point. '
+         '(valid traversals < 0.1),\nwhose world-model scores are vacuous. One retraining seed per model; bars = ±1 SE. '
+         'Sampled routes and detours were measured one-shot and after 1M routes\nonly; dotted lines skip the unmeasured 0.5M point. '
          'Compression and distinction at 0.5M use 300 trials (1000 otherwise).',
          color=INK2, fontsize=7.5, ha='left', va='bottom')
 for ext in ('png', 'pdf'):
