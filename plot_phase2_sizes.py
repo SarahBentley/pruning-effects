@@ -372,8 +372,14 @@ SPARSITY_TITLE = {"llm": f"Pruned Language vs Dense Vision Model (DINOv3-{NICE[a
 def sparsity_combined(parts, name, xmax=1.0):
     """Unstructured sparsity figures stacked: one row per family (pruned Qwen3 on top, pruned DINOv3 below), lines
     connecting each size's configs from its dense alignment at sparsity 0. parts: (d, row, models, family, title, fits)."""
+    # one sub-figure per family row, with its own title and legend, so the panels can use the full width
     fig = plt.figure(figsize=(10.0, 7.0), layout="constrained")
-    axes = fig.subplots(len(parts), max(len(p[1]) for p in parts), sharex=True, sharey=True, squeeze=False)
+    subs = fig.subfigures(len(parts), 1, hspace=0.04)
+    axes = np.array([sf.subplots(1, max(len(p[1]) for p in parts)) for sf in subs])
+    for ax in axes.flat[1:]:  # one y-scale across both rows; tick labels only on the left column
+        ax.sharey(axes.flat[0])
+    for ax in axes[:, 1:].flat:
+        ax.tick_params(labelleft=False)
     for r, (d, row, models, family, title, fits) in enumerate(parts):
         ramp = RAMP6_VIT if models[0].startswith("dinov3") else RAMP6
         colors = dict(zip(models, ramp[-len(models):]))
@@ -391,16 +397,16 @@ def sparsity_combined(parts, name, xmax=1.0):
             ax.set_title(label(meth), fontsize=9, color=INK)
             ax.grid(color=GRID, lw=0.8)
             ax.set_xlim(-0.02, xmax)
-        axes[r, 1].annotate(title, (0.5, 1.0), xytext=(0, 44), xycoords="axes fraction", textcoords="offset points",
-                            ha="center", va="bottom", fontsize=10.5, color=INK)
+        subs[r].suptitle(title, fontsize=10.5, color=INK)
         axes[r, 0].set_ylabel(f"alignment ({MNAME})")
         h = [Line2D([], [], color=colors[m], lw=1.3, marker="o", ms=6, mec="white", label=NICE[m]) for m in models]
         fam = Line2D([], [], ls="none", label=family)  # family name in front of its size entries
-        leg = axes[r, 1].legend(handles=[fam] + h, fontsize=8, frameon=False, ncol=len(h) + 1, loc="lower center",
-                                bbox_to_anchor=(0.5, 1.09), handlelength=1.6, columnspacing=1.2, borderaxespad=0)
+        leg = subs[r].legend(handles=[fam] + h, fontsize=8, frameon=False, ncol=len(h) + 1, loc="outside lower center",
+                             handlelength=1.6, columnspacing=1.2)
         leg.get_texts()[0].set_fontweight("bold")
     for ax in axes[-1]:
         ax.set_xlabel("Sparsity")
+
     save(fig, name)
 
 
