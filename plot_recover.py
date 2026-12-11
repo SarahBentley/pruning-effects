@@ -65,8 +65,10 @@ for row, (lr, sfx) in enumerate(LRS):
             if d is not None:
                 ax.plot(d.tokens_seen, d[y], color=colr, lw=2, marker="o", ms=4.5, zorder=3, label=name)
         ax.set_xscale("symlog", linthresh=1e6, linscale=0.6)
-        ax.set_xticks([0, 1e6, 5e6, 1e7, 2e7, 5e7, 1e8])
-        ax.set_xticklabels(["0", "1M", "5M", "10M", "20M", "50M", "100M"])
+        tk = [(0, "0"), (1e6, "1M"), (1e7, "10M"), (1e8, "100M"), (1e9, "1B")] if xmax > 2e8 else \
+             [(0, "0"), (1e6, "1M"), (5e6, "5M"), (1e7, "10M"), (2e7, "20M"), (5e7, "50M"), (1e8, "100M")]
+        ax.set_xticks([t for t, _ in tk])
+        ax.set_xticklabels([n for _, n in tk])
         ax.set_xlim(-2e5, xmax)
         if log:
             ax.set_yscale("log")
