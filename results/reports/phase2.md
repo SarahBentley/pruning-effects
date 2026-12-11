@@ -372,6 +372,44 @@ CKA versions:
 ![Qwen3, unstructured (CKA)](../../figures/phase2_ppl_alignment_cka.png)
 ![Qwen3, MLP channel (CKA)](../../figures/phase2_ppl_alignment_channel_cka.png)
 
+### Alignment vs. HellaSwag accuracy (Qwen3)
+
+A downstream task in place of perplexity. HellaSwag (sentence completion, 4 choices, chance 25%), zero-shot, on the
+full validation set (10,042 items), with lm-evaluation-harness; we report `acc_norm` (length-normalized). Every pruned
+Qwen3 config was evaluated (`eval_lm.py`, `results/hellaswag/<model>/<method>.csv`; random: 3 seeds). Same layout as
+above: x = HellaSwag accuracy, y = alignment with dense ViT-7B at the fixed layers, eval set 0. `plot_hs_alignment.py`.
+
+![Qwen3, unstructured: alignment vs. HellaSwag](../../figures/phase2_hs_alignment_mutual_knn.png)
+![Qwen3, MLP channel: alignment vs. HellaSwag](../../figures/phase2_hs_alignment_channel_mutual_knn.png)
+
+**Table H1. HellaSwag accuracy (acc_norm, %)** at selected sparsities (unstructured) and channel fractions (channel).
+All-zero models score 25.9–26.3%.
+
+| model | dense | mag 25% | Wanda 25% | rand 25% | mag 50% | Wanda 50% | rand 50% | ch-mag c=0.1 | ch-Wanda c=0.1 | ch-rand c=0.1 | ch-mag c=0.25 | ch-Wanda c=0.25 | ch-rand c=0.25 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-0.6B | 53.8 | 45.6 | 52.4 | 26.1 | 27.8 | 41.6 | 26.4 | 26.6 | 49.9 | 47.5 | 26.1 | 41.9 | 37.7 |
+| Qwen3-1.7B | 66.4 | 60.8 | 65.6 | 26.2 | 30.1 | 53.4 | 26.3 | 27.6 | 63.2 | 51.5 | 26.7 | 52.5 | 39.9 |
+| Qwen3-4B | 73.8 | 71.2 | 72.8 | 26.2 | 43.7 | 65.4 | 26.6 | 30.4 | 72.3 | 67.2 | 26.2 | 66.6 | 54.9 |
+| Qwen3-8B | 78.6 | 76.3 | 77.7 | 26.3 | 57.4 | 70.8 | 26.4 | 39.6 | 77.0 | 72.7 | 27.1 | 71.9 | 59.7 |
+| Qwen3-14B | 81.3 | 59.8 | 81.0 | 26.6 | 40.9 | 75.8 | 26.3 | 62.6 | 80.7 | 77.0 | 47.0 | 77.1 | 66.7 |
+
+- **Alignment and HellaSwag fall together.** Across all pruned Qwen3 configs (3 methods × 5 sizes × 8 levels), the
+  rank correlation of alignment with HellaSwag is 0.92 (unstructured) and 0.96 (channel), about as tight as with
+  perplexity (0.91, 0.92). Every method ends at chance (≈ 26%) with alignment at the floor (≈ 0.02–0.03).
+- **As with perplexity, magnitude pruning keeps alignment while the task degrades,** most strongly on Qwen3-14B: at
+  50% sparsity it still has 0.158 alignment (dense 0.161) while HellaSwag has dropped from 81.3% to 40.9%; random
+  pruning at a similar HellaSwag (44.8%, 15%) is down to 0.094. Channel magnitude on 14B does the same (c = 0.15:
+  59.9%, alignment 0.150).
+- **Wanda-C4 keeps HellaSwag best** (unstructured 50%: 5.5–8.4 points below dense on 4B–14B, vs. 21–40 for magnitude), and its points stay
+  close to the random-pruning curve: it preserves both together rather than one at the other's expense.
+- **Exception:** on Qwen3-8B, channel magnitude loses alignment *faster* than HellaSwag (c = 0.1: 39.6%, alignment
+  0.052, where channel random at 72.7% keeps 0.150).
+
+CKA versions:
+
+![Qwen3, unstructured (CKA)](../../figures/phase2_hs_alignment_cka.png)
+![Qwen3, MLP channel (CKA)](../../figures/phase2_hs_alignment_channel_cka.png)
+
 ### Alignment vs. ImageNet accuracy (DINOv3)
 
 The vision counterpart of the figure above. x = ImageNet k-NN top-1 accuracy (higher is better); y = alignment with
@@ -580,6 +618,7 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
 
 ## Artifacts
 
+- `results/hellaswag/<model>/<method>.csv` (HellaSwag zero-shot, full validation set), `figures/phase2_hs_alignment[_channel]_{mutual_knn,cka}.{png,pdf}`
 - `results/recover/<run>.csv` (evaluations) and `<run>_loss.csv` (training loss), `figures/recover_{mutual_knn,cka}.png`; checkpoints in `checkpoints/recover/` and features in `features_recover/` (scratch)
 - `results/phase2_cross_{llm,vit}.csv` (columns `score`, `score_fixed`; rows with `method = wanda` / `ch-wanda` are the removed WIT-calibrated Wanda and are not used), `results/phase2_drift.csv`
 - `results/phase2_{set1,set2,coco5k}_{cross_llm,cross_vit,drift}.csv` (Qwen3-14B and ViT-7B only), `results/phase2_{set1,set2,coco5k}_dense.csv`
