@@ -265,6 +265,9 @@ come back along with it.
 
 ### Results (lr 1e-4, one retraining seed)
 
+Figure: `results/figures/retraining.{png,pdf}` (`scripts/plot_retrain.py`): compression, distinction recall,
+valid sampled routes and adversarial detours (p = 0.75) at 0 / 0.5M / 1M routes for all five runs.
+
 Compression and distinction use 300 trials at 0.5M and 1000 at 1M; detours (p = 0.75, random /
 adversarial) are at 1M only. One-shot values come from `results/summary.csv`.
 
