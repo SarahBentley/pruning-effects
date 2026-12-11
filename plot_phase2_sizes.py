@@ -369,7 +369,7 @@ SPARSITY_TITLE = {"llm": f"Pruned Language vs Dense Vision Model (DINOv3-{NICE[a
                   "vit": f"Pruned Vision vs Dense Language Model (Qwen3-{NICE[args.llm]}) Alignment"}
 
 
-def sparsity_combined(parts, name):
+def sparsity_combined(parts, name, xmax=1.0):
     """Unstructured sparsity figures stacked: one row per family (pruned Qwen3 on top, pruned DINOv3 below), lines
     connecting each size's configs from its dense alignment at sparsity 0. parts: (d, row, models, family, title, fits)."""
     fig = plt.figure(figsize=(10.0, 7.0), layout="constrained")
@@ -390,7 +390,7 @@ def sparsity_combined(parts, name):
                 ax.scatter(x, y, color=colors[m], **DOT)
             ax.set_title(label(meth), fontsize=9, color=INK)
             ax.grid(color=GRID, lw=0.8)
-            ax.set_xlim(-0.02, 1.0)
+            ax.set_xlim(-0.02, xmax)
         axes[r, 1].annotate(title, (0.5, 1.0), xytext=(0, 44), xycoords="axes fraction", textcoords="offset points",
                             ha="center", va="bottom", fontsize=10.5, color=INK)
         axes[r, 0].set_ylabel(f"alignment ({MNAME})")
@@ -435,7 +435,7 @@ for r, suf in enumerate(ROWS):  # unstructured, then MLP channel: pruned Qwen3 o
     ct = "\n(MLP Channel Pruning)" if suf else ""
     sparsity_combined([(Ld, GRID_LLM[r], llms, "Qwen3", SPARSITY_TITLE["llm"] + ct, sp_out[1]),
                        (Vd, GRID_VIT[r], vits, "DINOv3", SPARSITY_TITLE["vit"] + ct, sp_out[0])],
-                      f"phase2_sparsity_combined{suf}")
+                      f"phase2_sparsity_combined{suf}", xmax=0.8 if suf else 1.0)  # channel: max ~0.73
 
 f = pd.concat(out)
 f.to_csv(f"results/phase2_frontier_{args.metric}.csv", index=False)
