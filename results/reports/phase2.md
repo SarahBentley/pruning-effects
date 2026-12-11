@@ -527,52 +527,56 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
     attention + MLP weights, vs. the 0.6B's 440M.
   - *Prunable-matched* (68.75%): same attention + MLP weights (440M); 751M in total.
 - **Data:** FineWeb-Edu (`sample-10BT`, first shard), tokenized with the Qwen3 tokenizer (shared by both sizes); every
-  run reads the same tokens in the same order, up to 99.9M.
+  run reads the same 99.9M tokens in the same order.
 - **Training:** AdamW, short warmup then constant learning rate, 32 × 2048 = 65k tokens per step, fp32 weights with
   bf16 compute. Masked weights and their gradients are re-zeroed every step. Two learning rates: 1e-4 and 1e-5.
-- **Controls:** dense Qwen3-0.6B and dense Qwen3-1.7B, trained on the same tokens with the same settings (10M tokens).
-- **Evaluation** at 0, 1M, 5M, 10M tokens (and 20, 30, 40, 60, 80M, end for runs that were extended): mutual k-NN and
-  CKA with dense ViT-7B at the fixed layers (eval set 0), WikiText-2 perplexity, HellaSwag zero-shot (full validation
-  set). A run was extended while alignment still rose by ≥ 0.003 per stretch, and stopped once it plateaued.
+  Runs were trained in stretches (time limits) and resumed from checkpoints with a fresh optimizer state.
+- **Controls:** dense Qwen3-0.6B and dense Qwen3-1.7B, trained on the same tokens with the same settings.
+- **All eight runs** (4 models × 2 learning rates) are trained to 99.9M tokens and evaluated at 0, 1, 5, 10, 20, 30,
+  40, 60, 80M and 99.9M: mutual k-NN and CKA with dense ViT-7B at the fixed layers (eval set 0), WikiText-2
+  perplexity, HellaSwag zero-shot (full validation set).
 
 ![Recovery: alignment and perplexity vs. training tokens](../../figures/recover_mutual_knn.png)
 
 **Table R1. Learning rate 1e-4.** Each cell: fixed mutual k-NN with ViT-7B / WikiText-2 perplexity.
 
-| run | 0 | 1M | 10M | 40M | last (tokens) | HellaSwag 0 → last |
+| run | 0 | 1M | 10M | 40M | 100M | HellaSwag 0 → 100M |
 |---|---|---|---|---|---|---|
-| Dense Qwen3-0.6B (control) | 0.123 / 12.7 | 0.126 / 14.4 | 0.119 / 15.8 | — | 0.119 / 15.8 (10M) | 53.8% → 49.8% |
-| Dense Qwen3-1.7B | 0.145 / 9.4 | 0.145 / 10.3 | 0.136 / 11 | — | 0.136 / 11 (10M) | 66.5% → 63.3% |
-| 1.7B pruned, total-matched (79.8%) | 0.034 / 2e+04 | 0.049 / 124 | 0.087 / 31 | 0.096 / 24.5 | 0.101 / 22.2 (80M) | 27.0% → 40.5% |
-| 1.7B pruned, prunable-matched (68.75%) | 0.045 / 487 | 0.102 / 24.1 | 0.110 / 17.9 | 0.114 / 16.2 | 0.114 / 16.2 (40M) | 29.8% → 48.8% |
+| Dense Qwen3-0.6B (control) | 0.123 / 12.7 | 0.126 / 14.4 | 0.119 / 15.8 | 0.118 / 16.2 | 0.117 / 16.9 | 53.8% → 48.1% |
+| Dense Qwen3-1.7B | 0.145 / 9.4 | 0.145 / 10.3 | 0.136 / 11 | 0.138 / 11.6 | 0.137 / 12 | 66.5% → 60.4% |
+| 1.7B pruned, total-matched (79.8%) | 0.034 / 2.0e+04 | 0.049 / 124 | 0.087 / 31 | 0.096 / 24.5 | 0.103 / 21.4 | 27.0% → 41.2% |
+| 1.7B pruned, prunable-matched (68.75%) | 0.045 / 487 | 0.102 / 24.1 | 0.110 / 17.9 | 0.114 / 16.2 | 0.121 / 15.6 | 29.8% → 50.8% |
 
 **Table R2. Learning rate 1e-5.**
 
-| run | 0 | 1M | 10M | 40M | last (tokens) | HellaSwag 0 → last |
+| run | 0 | 1M | 10M | 40M | 100M | HellaSwag 0 → 100M |
 |---|---|---|---|---|---|---|
-| Dense Qwen3-0.6B (control) | 0.123 / 12.7 | 0.124 / 12.7 | 0.126 / 12.9 | — | 0.126 / 12.9 (10M) | 53.8% → 53.5% |
-| Dense Qwen3-1.7B | 0.145 / 9.4 | 0.144 / 9.39 | 0.144 / 9.49 | — | 0.144 / 9.49 (10M) | 66.5% → 66.3% |
-| 1.7B pruned, total-matched (79.8%) | 0.034 / 2e+04 | 0.035 / 963 | 0.047 / 62.5 | — | 0.047 / 62.5 (10M) | 27.1% → 29.4% |
-| 1.7B pruned, prunable-matched (68.75%) | 0.045 / 486 | 0.052 / 87.8 | 0.103 / 20.3 | 0.109 / 17.9 | 0.113 / 16.8 (100M) | 29.7% → 48.2% |
+| Dense Qwen3-0.6B (control) | 0.123 / 12.7 | 0.124 / 12.7 | 0.126 / 12.9 | 0.127 / 13.2 | 0.125 / 13.3 | 53.8% → 53.1% |
+| Dense Qwen3-1.7B | 0.145 / 9.4 | 0.144 / 9.39 | 0.144 / 9.49 | 0.146 / 9.71 | 0.142 / 9.73 | 66.5% → 65.7% |
+| 1.7B pruned, total-matched (79.8%) | 0.034 / 2.0e+04 | 0.035 / 963 | 0.047 / 62.5 | 0.055 / 40.1 | 0.067 / 33.1 | 27.1% → 34.6% |
+| 1.7B pruned, prunable-matched (68.75%) | 0.045 / 486 | 0.052 / 87.8 | 0.103 / 20.3 | 0.109 / 17.9 | 0.113 / 16.8 | 29.7% → 48.2% |
 
-**Findings**
+**Findings (at 100M tokens)**
 
-1. **No pruned model regains the dense 0.6B's alignment.** The best runs level off at 0.113–0.114 (prunable-matched,
-   both learning rates), vs. 0.123 for the original dense 0.6B and 0.119–0.126 for the 0.6B trained on the same tokens.
-   The gap (≈ 0.01) is about 2 bootstrap SEs of a cross-model difference on one eval set, so the pruned model is at
-   best on par with, and most likely slightly below, the dense model of the same size. So far, the hypothesis (the
-   pruned 1.7B recovers *higher* alignment than the dense 0.6B) is not supported.
-2. **Alignment plateaus early; perplexity keeps improving.** Prunable-matched at 1e-4 reaches 0.110 by 10M tokens and
-   0.114 by 30–40M, while perplexity keeps falling (17.9 → 16.2). Total-matched at 1e-4 plateaus at ≈ 0.10 from 60M.
-3. **Prunable-matched recovers far better than total-matched.** It starts less damaged (ppl 487 vs. 2.0e4) and
-   reaches in 1M tokens (0.102 at 1e-4) what total-matched reaches only after 60M. Matching total parameters leaves the
-   pruned 1.7B 35% fewer attention + MLP weights than the 0.6B, which is the likely reason.
-4. **Learning rate.** At 1e-4 the dense controls get worse (0.6B: 0.123 → 0.119, ppl 12.7 → 15.8; 1.7B: 0.145 →
-   0.136), so the training itself erodes alignment; at 1e-5 they are stable (0.126 and 0.144 after 10M tokens). The
-   prunable-matched model ends at the same alignment at both rates (0.114 / 0.113), so its plateau is not an
-   artefact of the higher learning rate. Total-matched barely recovers at 1e-5 (0.047 after 10M tokens).
-5. **HellaSwag recovers partway:** prunable-matched goes from 30% to 48–49% (dense 0.6B: 54%), total-matched to 40%
-   at 1e-4.
+1. **No pruned model clearly beats the dense 0.6B.** The best run, prunable-matched at learning rate 1e-4, ends at
+   0.121, vs. 0.117 for the 0.6B trained the same way and 0.123 for the original 0.6B. Both differences (≈ 0.004)
+   are within the bootstrap noise of a cross-model difference. At 1e-5 it ends at 0.113, below the 0.6B control
+   (0.125). So the hypothesis (the pruned 1.7B recovers *higher* alignment than the dense 0.6B) is not supported;
+   at best the pruned model matches it.
+2. **At learning rate 1e-4, the prunable-matched model matches or beats the same-trained 0.6B on every measure**:
+   alignment 0.121 vs. 0.117, perplexity 15.6 vs. 16.9, HellaSwag 50.8% vs. 48.1%. But this training also hurts the
+   dense 0.6B (perplexity 12.7 → 16.9, HellaSwag 53.8% → 48.1%), and the pruned model does not reach the *original*
+   0.6B on perplexity or HellaSwag.
+3. **Prunable-matched recovers far better than total-matched.** It starts less damaged (perplexity 487 vs. 2.0e4)
+   and reaches in 1M tokens (0.102 at 1e-4) what total-matched reaches only after 60M; total-matched ends at 0.103
+   (1e-4) and 0.067 (1e-5). Matching total parameters leaves the pruned 1.7B 35% fewer attention + MLP weights than
+   the 0.6B, which is the likely reason.
+4. **Alignment recovers fast, then slowly.** Most of the gain comes in the first 1–5M tokens; from 10M to 100M the
+   prunable-matched runs gain only ≈ 0.01, while perplexity keeps improving. The exception is total-matched at 1e-5,
+   which recovers slowly throughout and was still rising at the end of the data (0.062 → 0.067 from 80M to 100M).
+5. **Learning rate.** At 1e-4 the dense controls lose some alignment (0.6B: 0.123 → 0.117; 1.7B: 0.145 → 0.137) and
+   perplexity; at 1e-5 they stay put (0.125 and 0.142, perplexity 13.3 and 9.7). The pruned models recover faster at
+   1e-4.
 
 ## Artifacts
 
