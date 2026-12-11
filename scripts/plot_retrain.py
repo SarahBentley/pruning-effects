@@ -98,13 +98,14 @@ PANELS = [('next_token', 'Next-token test (valid)'), ('compression', 'Compressio
           ('sampled', 'Valid sampled routes'), ('detour', 'Adversarial detours, p = 0.75')]
 fig, axes = plt.subplots(2, 3, figsize=(10, 6.2))
 for i, (ax, (metric, title)) in enumerate(zip(axes.flat, PANELS)):
-  for m in MODELS:
+  for k, m in enumerate(MODELS):
     label, color, marker, ls = m[3:]
-    pts = points(m, metric)
+    dx = (k - 2) * 0.025                        # dodge so coinciding points stay visible
+    pts = [(x + dx, v, se, c) for x, v, se, c in points(m, metric)]
     xs, vs, ses, col = zip(*pts)
     z = 2 if m[0] == 'dense' else 3
     for (x0, v0, *_), (x1, v1, *_) in zip(pts, pts[1:]):
-      gap = x1 - x0 > 0.6                       # no 0.5M measurement: dotted connector
+      gap = x1 - x0 > 0.75                      # no 0.5M measurement: dotted connector
       ax.plot([x0, x1], [v0, v1], color=color, ls=':' if gap else ls, lw=1.3 if gap else 2, zorder=z)
     for x, v, se, c in pts:
       if se:
@@ -130,7 +131,8 @@ fig.text(0.01, 0.005,
          'All five models end at the same validation loss (0.420-0.421). Hollow markers: collapsed models '
          '(valid traversals < 0.1),\nwhose world-model scores are vacuous. One retraining seed per model; bars = ±1 SE. '
          'Sampled routes and detours were measured one-shot and after 1M routes\nonly; dotted lines skip the unmeasured 0.5M point. '
-         'Compression and distinction at 0.5M use 300 trials (1000 otherwise).',
+         'Compression and distinction at 0.5M use 300 trials (1000 otherwise).\n'
+         'Points are offset slightly left/right so models with equal values stay visible.',
          color=INK2, fontsize=7.5, ha='left', va='bottom')
 for ext in ('png', 'pdf'):
   fig.savefig(os.path.join(OUT, f'retraining.{ext}'), dpi=200, bbox_inches='tight')
