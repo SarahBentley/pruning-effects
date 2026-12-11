@@ -16,8 +16,8 @@ from matplotlib.collections import LineCollection
 from matplotlib.patches import Rectangle
 
 sns.set_theme(context='talk', style='white')
-RUNS = [('dense', '0%'), ('wanda_output_s50', '50%'), ('wanda_output_s75', '75%'),
-        ('wanda_output_s90', '90%')]
+RUNS = [('dense', '0%'), ('wanda_s50', '50%'), ('wanda_s75', '75%'),
+        ('wanda_s90', '90%')]
 FAR_LAT, FAR_LON = (40.702, 40.800), (-74.022, -73.933)         # make_maps.py far view
 ZOOM_LON, ZOOM_LAT = (-74.0115, -73.9895), (40.7115, 40.7225)   # as in plot_maps_zoom.py
 ASPECT = 1 / np.cos(np.radians(40.75))

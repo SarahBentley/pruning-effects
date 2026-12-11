@@ -216,6 +216,31 @@ reachable within the length limit are allowed.
 The model then has to re-plan from an intersection it did not choose. We report the fraction of
 valid traversals for *p* ∈ {0.01, 0.1, 0.5, 0.75}, with 100 held-out prompts per setting.
 
+### Illegal moves under true prefixes
+
+A direct test of the "false roads" seen in the reconstructed maps. On the 1,000 held-out routes we
+feed the true prefix and, at every position, take the probability the model puts on each move token
+(8 directions and `end`) that is **not** legal from the true current intersection: a street that does
+not exist, or `end` before the destination.
+- A position *accepts an illegal move* if any single illegal move has probability > ε = 0.01, the
+  same threshold as the world-model metrics. We report the fraction of positions and of routes with
+  at least one such position, and the mean illegal probability mass.
+- *Distinct false roads* = distinct (intersection, illegal direction) pairs accepted anywhere.
+
+### Sampled routes
+
+Routes generated the way the map reconstructions are made, so this counts false roads where they
+actually occur. For 1,000 random (origin, destination) pairs from the full set of reachable pairs
+(seed 0), the model samples freely (temperature 1, no truncation, max length 128). Each route is
+classified as:
+- *valid*: every move is a legal street, and `end` is emitted at the destination;
+- *illegal*: at the first illegal word, which is a non-existent street (a false road), `end` away
+  from the destination (an early end), or a non-move token;
+- *no end*: the length limit is reached.
+
+We report the fraction of valid routes, the number of distinct false roads (intersection, direction)
+at the first illegal word, and the number of distinct early-end intersections.
+
 | Metric | Trials | Other settings |
 |---|---|---|
 | Next-token | 1,000 sequences (≈50k positions) | top-1 |
@@ -223,6 +248,18 @@ valid traversals for *p* ∈ {0.01, 0.1, 0.5, 0.75}, with 100 held-out prompts p
 | Compression | 1,000 | 30 model suffixes, ε = 0.01 |
 | Distinction | 1,000 state pairs | 30 model suffixes, true-boundary suffix length ≤ 5, ε = 0.01 |
 | Detours | 100 per (type, *p*) | *p* ∈ {0.01, 0.1, 0.5, 0.75}, random / adversarial |
+| Illegal moves | 1,000 held-out routes (≈50k positions) | true prefixes, ε = 0.01 |
+| Sampled routes | 1,000 | temperature 1, max length 128, seed 0 |
+
+### Map reconstruction (figures)
+
+For the map figures we follow the paper's protocol with its code unchanged (`mapping/`). Each model
+samples routes as for the sampled-route metric (`generate_sequences_for_map.py`). The paper's
+reconstruction (`mapping/make_graphs.py`) then builds a street map from 1,000 of them with its default
+settings: maximum degree 4 and a distance limit of 0.5 miles. Maps are shown for the dense model, `wanda`
+at 25–90%, and `random` and `ch-magnitude` at 50%. They are illustrations; the quantitative comparison
+uses the metrics above.
+
 
 ## Retraining after pruning
 
@@ -254,8 +291,41 @@ of extra training alone. Retraining is an extra condition; one-shot pruning is t
   by held-out validation loss (0.547, 0.435 and 0.423). We use **1e-4** for all runs.
 - **Evaluation points.**
   - After 0.5M routes: next-token, traversal, compression and distinction (300 trials each).
-  - After 1M routes: the full suite with the trial counts above, including detours.
-  - One retraining seed per condition.
+  - After 1M routes: the full suite with the trial counts above, including detours, illegal moves
+    and sampled routes. The first runs predate the last two metrics, which were measured on their
+    final checkpoints afterwards.
+- **Seeds.** A retraining seed sets the data offset and dropout, and is shared across models, so
+  models retrained with the same seed see the same routes in the same order (paired comparisons).
+  The dense control and `wanda` 75% are retrained with three seeds (0, 1, 2), to test whether pruning
+  plus retraining differs from the dense model given the same training. The other conditions use
+  seed 0.
+
+## Additional analysis: targeted pruning of attention heads and MLP neurons
+
+Outside the shared spec. Here we ask whether removing specific units can remove false roads
+specifically.
+- **Units.** MLP neurons (307,200), removed by deleting them, and attention heads (1,200), removed by
+  zeroing their Q, K, V columns and output-projection rows. The fraction *f* is of all units of that
+  type in the model, ranked globally.
+- **Cost score R.** The first-order Taylor estimate of each unit's importance for next-token loss
+  (Molchanov et al., 2019). For neurons, mean |a · ∂NLL/∂a|; for heads, the mean |∂NLL/∂g| of a head
+  gate g = 1 (Michel et al., 2019). Computed on 512 training routes.
+- **Harm score B.**
+  - *Neurons:* mean a · ∂Illegal/∂a, where Illegal is the probability mass on illegal moves. It is
+    computed on 2,048 of the model's own sampled routes, up to each route's first illegal move. To
+    first order, removing a unit with B > 0 lowers the illegal mass.
+  - *Heads:* z(C) − z(D). C (or D) is how much opening the head's gate increases the mismatch between
+    move predictions for prefix pairs that end at the same (or a different) intersection, along a
+    shared 5-move continuation. High B means the head makes equivalent prefixes look different, which
+    hurts compression.
+- **Selection rules.**
+  - `taylor_*`: the *k* = round(*f* · *N*) units with the lowest R.
+  - `targeted_*`: among the 2*k* lowest-R units, the *k* with the highest B.
+  - `harm_*`: the *k* units with the highest B, whatever their R.
+  - `rand_*`: *k* random units (seeded); the size-matched control for `harm_*`.
+- **Protocol.** One-shot screens at small fractions (`taylor`/`targeted`: 2, 5, 10%; `harm`/`rand`:
+  0.5, 1, 2, 5%), with compression and distinction at 300 trials. The decision rules for retraining
+  were fixed before each screen (see EXPERIMENTS.md).
 
 ## References
 
@@ -266,6 +336,8 @@ of extra training alone. Retraining is an extra condition; one-shot pruning is t
 - Loshchilov, I., & Hutter, F. (2017). SGDR: Stochastic gradient descent with warm restarts. *ICLR*.
 - Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. *ICLR*.
 - Ma, X., Fang, G., & Wang, X. (2023). LLM-Pruner: On the structural pruning of large language models. *NeurIPS*.
+- Michel, P., Levy, O., & Neubig, G. (2019). Are sixteen heads really better than one? *NeurIPS*.
+- Molchanov, P., Mallya, A., Tyree, S., Frosio, I., & Kautz, J. (2019). Importance estimation for neural network pruning. *CVPR*.
 - Nerode, A. (1958). Linear automaton transformations. *Proceedings of the AMS*, 9(4), 541–544.
 - Radford, A., Wu, J., Child, R., Luan, D., Amodei, D., & Sutskever, I. (2019). Language models are unsupervised multitask learners. OpenAI technical report.
 - Sun, M., Liu, Z., Bair, A., & Kolter, J. Z. (2024). A simple and effective pruning approach for large language models. *ICLR*.

@@ -1,7 +1,7 @@
 """Side-by-side full reconstructed maps (unpruned vs. pruned), each with its zoomed view overlaid as
 an inset in the empty area to the right of the island. Same style as plot_map_dense_full.py.
 
-  python scripts/plot_maps_compare.py [run_a run_b]     (default: dense wanda_output_s90)
+  python scripts/plot_maps_compare.py [run_a run_b]     (default: dense wanda_s90)
 Writes results/figures/maps_compare_<a>_<b>.{png,pdf}.
 """
 import pickle
@@ -17,9 +17,9 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import ConnectionPatch, Rectangle
 
 sns.set_theme(context='talk', style='white')
-RUNS = sys.argv[1:3] if len(sys.argv) > 2 else ['dense', 'wanda_output_s90']
-TITLES = {'dense': 'Unpruned', 'wanda_output_s25': 'Wanda, 25%', 'wanda_output_s50': 'Wanda, 50%',
-          'wanda_output_s75': 'Wanda, 75%', 'wanda_output_s90': 'Wanda, 90%'}
+RUNS = sys.argv[1:3] if len(sys.argv) > 2 else ['dense', 'wanda_s90']
+TITLES = {'dense': 'Unpruned', 'wanda_s25': 'Wanda, 25%', 'wanda_s50': 'Wanda, 50%',
+          'wanda_s75': 'Wanda, 75%', 'wanda_s90': 'Wanda, 90%'}
 FAR_LAT, FAR_LON = (40.702, 40.800), (-74.022, -73.933)         # make_maps.py far view
 ZOOM_LON, ZOOM_LAT = (-74.0115, -73.9895), (40.7115, 40.7225)   # as in plot_maps_zoom.py
 BG, FRAME = '#dddddd', 'firebrick'

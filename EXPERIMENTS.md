@@ -663,3 +663,36 @@ regardless of cost and let retraining repair next-token prediction.
   are paired.
 - Comparison: paired differences (Wanda 75% − dense) in compression, sampled-route validity and
   adversarial detours at 1M routes, over 3 seeds.
+
+### Result of step A: harm screen (job 32643028, all 24 runs completed)
+
+Dense (`results/targeted/screen/dense`): illegal positions 0.034%, valid sampled routes 62.2%,
+195 distinct sampled false roads, 163 early-end intersections, compression 0.434. Random columns are
+the two seeds.
+
+| Unit, fraction | harm: illegal pos. | rand | harm: sampled valid | rand | harm: false roads / early ends | rand | harm: compression | rand |
+|---|---|---|---|---|---|---|---|---|
+| neuron 0.5% | 0.052% | 0.034 / 0.040% | 45.8% | 62.0 / 63.1% | 154 / 349 | 192 / 163, 194 / 156 | 0.336 | 0.447 / 0.442 |
+| neuron 1% | 0.105% | 0.034 / 0.042% | 35.9% | 61.8 / 62.6% | 228 / 365 | 193 / 165, 196 / 157 | 0.235 | 0.473 / 0.544 |
+| neuron 2% | 0.300% | 0.042 / 0.050% | 23.6% | 62.1 / 62.8% | 348 / 341 | 207 / 152, 195 / 158 | 0.075 | 0.456 / 0.460 |
+| neuron 5% | 1.237% | 0.054 / 0.066% | 4.9% | 61.5 / 61.9% | 605 / 165 | 216 / 152, 201 / 164 | 0.004 | 0.465 / 0.478 |
+| head 0.5% | 0.052% | 0.032 / 0.036% | 47.1% | 61.7 / 62.1% | 186 / 319 | 210 / 160, 183 / 173 | 0.367 | 0.456 / 0.460 |
+| head 1% | 0.087% | 0.036 / 0.038% | 42.2% | 61.7 / 62.5% | 199 / 340 | 217 / 149, 185 / 170 | 0.376 | 0.442 / 0.496 |
+| head 2% | 0.125% | 0.034 / 0.042% | 40.8% | 61.1 / 62.4% | 240 / 315 | 222 / 148, 191 / 163 | 0.350 | 0.465 / 0.496 |
+| head 5% | 1.650% | 0.091 / 0.099% | 31.8% | 61.1 / 62.6% | 420 / 233 | 249 / 120, 211 / 145 | 0.128 | 0.416 / 0.491 |
+
+- **Decision rule: fails at every fraction for both unit types, so step B (retraining) is not run.**
+- **The harm score finds high-leverage units, but with the wrong sign.**
+  - Removing 0.5% of harm-ranked units changes behavior far more than removing 5% of random ones.
+  - Next-token validity stays ≥ 0.999 up to 2%.
+  - Yet the change goes the wrong way: illegal-move acceptance rises, valid sampled routes fall, and
+    compression falls.
+  - The score's sign convention was checked: B > 0 means removal should lower the illegal mass to
+    first order. For these units the first-order prediction does not hold.
+  - The only "improvement", 154 vs. ~193 false roads for neurons at 0.5%, comes with twice as many
+    early ends (349 vs. ~160). Routes stop early instead of taking false roads.
+- **Interpretation.** In this model, the units whose gradients point at false roads are units the
+  navigation behavior depends on, not separable false-road units. Together with the cheap-pool null
+  result, unit-level pruning as tested here does not remove false roads selectively.
+- **Random units are a strong null.** Removing up to 5% of random neurons or heads leaves every metric
+  at dense level, with only slightly more illegal acceptance at 5%.

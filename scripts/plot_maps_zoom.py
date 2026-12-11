@@ -20,8 +20,8 @@ from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap
 
 sns.set_theme(context='talk', style='white')
-RUNS = [('dense', '0%'), ('wanda_output_s25', '25%'), ('wanda_output_s50', '50%'),
-        ('wanda_output_s75', '75%'), ('wanda_output_s90', '90%')]
+RUNS = [('dense', '0%'), ('wanda_s25', '25%'), ('wanda_s50', '50%'),
+        ('wanda_s75', '75%'), ('wanda_s90', '90%')]
 RUNS = [r for r in RUNS if os.path.exists(f'mapping/graphs/{r[0]}_seq1000_deg4_dist0.5_randerr-1.pkl')]
 LON, LAT = (-74.0115, -73.9895), (40.7115, 40.7225)        # lower Manhattan, ~make_maps.py close view
 ASPECT = 1 / np.cos(np.radians(40.717))

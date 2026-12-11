@@ -2,7 +2,7 @@
 black, false streets red, curved edges leaving each node in their stated direction), with the
 zoomed area of maps_zoom_wanda outlined, and that zoomed view underneath.
 
-  python scripts/plot_map_dense_full.py [run]      (default: dense; e.g. wanda_output_s90)
+  python scripts/plot_map_dense_full.py [run]      (default: dense; e.g. wanda_s90)
 Writes results/figures/map_<run>_full.{png,pdf}.
 """
 import pickle
@@ -33,7 +33,7 @@ def curve(lat1, lon1, lat2, lon2, direction, n=40):
   return np.stack([lon, lat], 1)
 
 
-NAME = sys.argv[1] if len(sys.argv) > 1 else 'dense'   # e.g. wanda_output_s90
+NAME = sys.argv[1] if len(sys.argv) > 1 else 'dense'   # e.g. wanda_s90
 with open(f'mapping/graphs/{NAME}_seq1000_deg4_dist0.5_randerr-1.pkl', 'rb') as f:
   G = pickle.load(f)
 ll = {n: G.nodes[n]['lat_long'] for n in G.nodes}

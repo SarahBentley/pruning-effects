@@ -3,7 +3,7 @@ a far view where every edge is drawn in faint black, and a zoomed view where rea
 and false streets added by the reconstruction are curved red edges (lightsalmon -> firebrick, light end
 at the source). Edges leave a node in their stated direction (quadratic Bezier, as in make_maps.py).
 
-  python scripts/plot_maps_paper.py dense wanda_output_s50 random_s50
+  python scripts/plot_maps_paper.py dense wanda_s50 random_s50
 Writes results/figures/maps_paper_<names>.{png,pdf}.
 """
 import os
@@ -20,9 +20,9 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Rectangle
 
 sns.set_theme(context='talk', style='white')
-TITLES = {'dense': 'No pruning', 'wanda_output_s50': 'Wanda, 50%', 'wanda_output_s75': 'Wanda, 75%',
-          'random_s50': 'Random, 50%', 'channel_magnitude_s50': 'Channel, 50%'}
-names = sys.argv[1:] or ['dense', 'wanda_output_s50', 'random_s50']
+TITLES = {'dense': 'No pruning', 'wanda_s50': 'Wanda, 50%', 'wanda_s75': 'Wanda, 75%',
+          'random_s50': 'Random, 50%', 'ch-magnitude_s50': 'Channel, 50%'}
+names = sys.argv[1:] or ['dense', 'wanda_s50', 'random_s50']
 ASPECT = 1 / np.cos(np.radians(40.75))                     # lon/lat scale in Manhattan
 FAR = dict(lat=(40.702, 40.800), lon=(-74.022, -73.933))   # make_maps.py "far" view
 CLOSE = dict(lat=(40.7095, 40.7245), lon=(-74.016, -73.984))   # around make_maps.py "close" view

@@ -3,7 +3,7 @@
 Each model's freely generated routes are laid onto Manhattan by mapping/reconstruction.py:
 moves that match a real street mark it as used (black); moves that don't add a false street (red).
 
-  python scripts/plot_maps.py dense wanda_output_s50 random_s50
+  python scripts/plot_maps.py dense wanda_s50 random_s50
 Reads mapping/graphs/<name>_seq1000_deg4_dist0.5_randerr-1.pkl, writes results/figures/maps_<...>.
 """
 import os
@@ -17,9 +17,9 @@ import seaborn as sns
 from matplotlib.collections import LineCollection
 
 sns.set_theme(context='talk', style='white')
-TITLES = {'dense': 'No pruning', 'wanda_output_s50': 'Wanda, 50%', 'wanda_output_s75': 'Wanda, 75%',
-          'random_s50': 'Random, 50%', 'channel_magnitude_s50': 'Channel, 50%'}
-names = sys.argv[1:] or ['dense', 'wanda_output_s50', 'random_s50']
+TITLES = {'dense': 'No pruning', 'wanda_s50': 'Wanda, 50%', 'wanda_s75': 'Wanda, 75%',
+          'random_s50': 'Random, 50%', 'ch-magnitude_s50': 'Channel, 50%'}
+names = sys.argv[1:] or ['dense', 'wanda_s50', 'random_s50']
 
 fig, axes = plt.subplots(1, len(names), figsize=(4.6 * len(names), 8.2))
 for ax, name in zip(axes, names):
