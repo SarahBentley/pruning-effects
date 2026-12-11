@@ -42,9 +42,10 @@ dense = p1[(p1.metric == MET) & (p1.model_y == "dinov3-vit7b16")].set_index("mod
 
 def figure(ch):
     pre, kind = ("ch-", "MLP channel pruning") if ch else ("", "unstructured pruning")
-    fig, axes = plt.subplots(1, len(MODELS), figsize=(3.3 * len(MODELS), 3.4), sharex=True, sharey=True,
-                             layout="constrained")
-    for ax, m in zip(axes, MODELS):
+    # 2 x 3 grid sized for a page (7 in wide, printed at 100%); the sixth cell holds the legend
+    fig, grid = plt.subplots(2, 3, figsize=(7, 5.2), sharey=True, layout="constrained")
+    axes, leg_ax = grid.flat[:len(MODELS)], grid.flat[len(MODELS)]
+    for i, (ax, m) in enumerate(zip(axes, MODELS)):
         x0, y0 = dense.wikitext_ppl_x[m], dense.score[m]
         for meth, (lab, col) in BASE.items():
             k = pre + meth
@@ -57,20 +58,26 @@ def figure(ch):
         ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
         ax.set_xscale("log")
         ax.set_xlim(XLIM)
+        ax.set_xticks([1e1, 1e3, 1e5, 1e7, 1e9])
+        ax.xaxis.set_minor_locator(FixedLocator([]))
         ax.set_title(NICE[m], fontsize=9.5, color=INK)
         ax.grid(color=GRID, lw=0.8)
-        ax.set_xlabel("WikiText-2 perplexity (log)")
+        if i >= 2:  # panels with nothing below them
+            ax.set_xlabel("WikiText-2 perplexity (log)")
         top = ax.secondary_xaxis("top", functions=(np.log, np.exp))  # cross-entropy = ln(ppl), nats per token
-        top.set_xlabel("cross-entropy (nats/token)", fontsize=8, color=MUTED)
+        if i < 3:
+            top.set_xlabel("cross-entropy (nats/token)", fontsize=7.5, color=MUTED)
         top.xaxis.set_major_locator(FixedLocator([2, 5, 10, 15, 20]))
         top.xaxis.set_major_formatter(FormatStrFormatter("%g"))
         top.xaxis.set_minor_locator(FixedLocator([]))
-        top.tick_params(colors=MUTED, labelsize=7.5)
-    axes[0].set_ylabel(f"alignment with dense ViT-7B ({MNAME})")
+        top.tick_params(colors=MUTED, labelsize=7)
+        if i % 3 == 0:
+            ax.set_ylabel(f"alignment with ViT-7B ({MNAME})")
     lab = {k: (("channel " + v[0]) if ch else v[0], v[1]) for k, v in BASE.items()}
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
-    fig.legend(handles=h, loc="outside right center", frameon=False, fontsize=8.5, title="pruning method")
+    leg_ax.axis("off")
+    leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
     fig.suptitle("Pruned Language Model Alignment vs Perplexity" + (" (MLP Channel Pruning)" if ch else ""),
                  fontsize=11)
     os.makedirs(args.out, exist_ok=True)
