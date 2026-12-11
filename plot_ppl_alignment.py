@@ -71,9 +71,8 @@ def figure(ch):
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
     fig.legend(handles=h, loc="outside right center", frameon=False, fontsize=8.5, title="pruning method")
-    sx = "channel fraction c = 0.05 → 0.9" if ch else "5 → 90% sparsity"
-    fig.suptitle(f"Pruned Qwen3 ({kind}): alignment with dense ViT-7B vs. language-modelling loss "
-                 f"(lines run from the dense model through {sx})", fontsize=10)
+    fig.suptitle("Pruned Language Model Alignment vs Perplexity" + (" (MLP Channel Pruning)" if ch else ""),
+                 fontsize=11)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/phase2_ppl_alignment{'_channel' if ch else ''}_{MET}.png"
     for ext in ("png", "pdf"):
