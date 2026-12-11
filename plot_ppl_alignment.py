@@ -2,8 +2,7 @@
 
     python plot_ppl_alignment.py [--metric mutual_knn|cka]
 
-x: WikiText-2 perplexity, log scale. Top axis: the same quantity as cross-entropy, ln(perplexity) = the model's
-average negative log-probability of the true next token, in nats per token (lower is better).
+x: WikiText-2 perplexity, log scale.
 y: alignment with dense DINOv3 ViT-7B at the fixed layers, eval set 0.
 Each method's configs are joined in order of sparsity (5 -> 90%), starting from the dense model (black star).
 Random: mean over 3 seeds of alignment and of cross-entropy (i.e. geometric-mean perplexity).
@@ -18,7 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
-from matplotlib.ticker import FixedLocator, FormatStrFormatter
+from matplotlib.ticker import FixedLocator
 
 p = argparse.ArgumentParser()
 p.add_argument("--metric", default="mutual_knn", choices=["mutual_knn", "cka"])
@@ -62,20 +61,11 @@ def figure(ch):
         ax.xaxis.set_minor_locator(FixedLocator([]))
         ax.set_title(NICE[m], fontsize=9.5, color=INK)
         ax.grid(color=GRID, lw=0.8)
-        if i >= 2:  # panels with nothing below them
-            ax.set_xlabel("WikiText-2 perplexity (log)")
-        top = ax.secondary_xaxis("top", functions=(np.log, np.exp))  # cross-entropy = ln(ppl), nats per token
-        if i < 3:
-            top.set_xlabel("cross-entropy (nats/token)", fontsize=7.5, color=MUTED)
-        top.xaxis.set_major_locator(FixedLocator([2, 5, 10, 15, 20]))
-        top.xaxis.set_major_formatter(FormatStrFormatter("%g"))
-        top.xaxis.set_minor_locator(FixedLocator([]))
-        top.tick_params(colors=MUTED, labelsize=7)
-        if i % 3 == 0:
-            ax.set_ylabel(f"alignment with ViT-7B ({MNAME})")
     lab = {k: (("channel " + v[0]) if ch else v[0], v[1]) for k, v in BASE.items()}
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
+    fig.supxlabel("WikiText-2 perplexity (log scale)", fontsize=9.5)
+    fig.supylabel(f"alignment with dense ViT-7B ({MNAME})", fontsize=9.5)
     leg_ax.axis("off")
     leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
     fig.suptitle("Pruned Language Model Alignment vs Perplexity" + (" (MLP Channel Pruning)" if ch else ""),

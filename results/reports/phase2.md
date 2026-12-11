@@ -348,11 +348,9 @@ CKA versions:
 
 ### Alignment vs. perplexity (Qwen3)
 
-Same data as above with sparsity taken out. x = WikiText-2 perplexity (log scale). The top axis shows the same thing as
-cross-entropy, ln(perplexity): the model's average −log-probability of the true next token, in nats per token (dense
-Qwen3-14B: ln 6.38 = 1.85; lower is better). y = alignment with dense ViT-7B at the fixed layers, eval set 0. One panel
+Same data as above with sparsity taken out. x = WikiText-2 perplexity (log scale; lower is better). y = alignment with dense ViT-7B at the fixed layers, eval set 0. One panel
 per model size, colour = pruning method. Each line runs from the dense model (star) through 5% → 90% sparsity
-(channel fraction c for channel pruning). Random: mean over 3 seeds (of alignment and of cross-entropy).
+(channel fraction c for channel pruning). Random: mean over 3 seeds (of alignment and of log-perplexity).
 `plot_ppl_alignment.py`.
 
 ![Qwen3, unstructured: alignment vs. perplexity](../../figures/phase2_ppl_alignment_mutual_knn.png)
