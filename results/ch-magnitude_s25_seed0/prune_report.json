@@ -2,23 +2,31 @@
  "method": "ch-magnitude",
  "nominal_sparsity": 0.25,
  "seed": 0,
+ "scope": "all",
  "block_weights_removed": 0.16666666666666663,
  "attn_weights_removed": 0.0,
  "mlp_weights_removed": 0.25,
+ "block_weight_sparsity": 0.16666666666666666,
+ "mlp_weight_sparsity": 0.25,
+ "non_mlp_weight_sparsity": 0.0,
+ "pruning_library": "standardized_pruning.py",
  "block_weights_original": 1474560000,
  "block_weights_remaining": 1228800000,
  "run_name": "ch-magnitude_s25_seed0",
- "prune_seconds": 0.22252702713012695,
+ "prune_seconds": 0.1836097240447998,
  "untrained": false,
  "args": {
   "data": "random-walks",
-  "method": "channel_magnitude",
+  "method": "ch-magnitude",
   "sparsity": 0.25,
   "seed": 0,
+  "scope": "all",
   "eval_seed": 0,
   "use_untrained_model": false,
   "metrics": [
    "next_token",
+   "illegal_moves",
+   "sampled_routes",
    "traversal",
    "compression",
    "distinction",
@@ -41,9 +49,8 @@
    "random_valid",
    "least_likely"
   ],
-  "run_name": "channel_magnitude_s25_seed0",
+  "run_name": "ch-magnitude_s25_seed0",
   "out_dir": "results"
  },
- "gpu": "NVIDIA L40S",
- "method_legacy_name": "channel_magnitude"
+ "gpu": "NVIDIA L40S"
 }

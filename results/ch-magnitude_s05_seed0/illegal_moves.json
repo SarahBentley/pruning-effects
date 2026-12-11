@@ -1,0 +1,29 @@
+{
+ "eps": 0.01,
+ "positions": 50360,
+ "routes": 1000,
+ "frac_positions_illegal_move_accepted": 0.0003971405877680699,
+ "frac_positions_nonmove_token_accepted": 0.0,
+ "frac_routes_with_illegal_accepted": 0.014,
+ "illegal_mass_mean": 7.361984899034724e-05,
+ "illegal_mass_quantiles": {
+  "0.5": 2.498329104128061e-05,
+  "0.9": 0.0001038438553223386,
+  "0.99": 0.00018490677466616017,
+  "0.999": 0.0018123313055840363
+ },
+ "distinct_false_roads": 21,
+ "distinct_intersections_with_false_road": 19,
+ "false_road_illegal_direction_counts": {
+  "E": 0,
+  "N": 0,
+  "NE": 3,
+  "NW": 5,
+  "S": 4,
+  "SE": 2,
+  "SW": 3,
+  "W": 0,
+  "end": 4
+ },
+ "seconds": 11.99350357055664
+}

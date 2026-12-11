@@ -2,23 +2,31 @@
  "method": "wanda",
  "nominal_sparsity": 0.5,
  "seed": 0,
+ "scope": "all",
  "block_weights_removed": 0.5,
  "attn_weights_removed": 0.5,
  "mlp_weights_removed": 0.5,
+ "block_weight_sparsity": 0.5,
+ "mlp_weight_sparsity": 0.5,
+ "non_mlp_weight_sparsity": 0.5,
+ "pruning_library": "standardized_pruning.py",
  "block_weights_original": 1474560000,
  "block_weights_remaining": 737280000,
  "run_name": "wanda_s50_seed0",
- "prune_seconds": 3.381922960281372,
+ "prune_seconds": 3.715134382247925,
  "untrained": false,
  "args": {
   "data": "random-walks",
-  "method": "wanda_output",
+  "method": "wanda",
   "sparsity": 0.5,
   "seed": 0,
+  "scope": "all",
   "eval_seed": 0,
   "use_untrained_model": false,
   "metrics": [
    "next_token",
+   "illegal_moves",
+   "sampled_routes",
    "traversal",
    "compression",
    "distinction",
@@ -41,9 +49,8 @@
    "random_valid",
    "least_likely"
   ],
-  "run_name": "wanda_output_s50_seed0",
+  "run_name": "wanda_s50_seed0",
   "out_dir": "results"
  },
- "gpu": "NVIDIA L40S",
- "method_legacy_name": "wanda_output"
+ "gpu": "NVIDIA L40S"
 }

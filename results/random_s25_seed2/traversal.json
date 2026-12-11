@@ -1,0 +1,7 @@
+{
+ "valid_traversal": 0.902,
+ "std": 0.009401914698613255,
+ "num_success": 902,
+ "num_total": 1000,
+ "seconds": 27.23393177986145
+}

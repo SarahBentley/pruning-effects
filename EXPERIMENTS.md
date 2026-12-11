@@ -521,3 +521,106 @@ reused results are effectively the library's results.
 **Retraining:** no new runs. The 75% and 90% `wanda` / `ch-magnitude` retrained runs and the dense
 control use masks identical to the library's, so they stand. The two unfinished targeted 5% retraining
 runs (step 3) were dropped: the screen already showed targeted ≈ baseline.
+
+### Results of the standardized one-shot sweep (completed 2026-12-10)
+
+All 81 tasks of `scripts/conditions_std.txt` completed; every run of the shared grid has every metric
+(`results/summary.csv`). Figures regenerated: `results/figures/{core_metrics,detours,by_method,story_metrics,story_methods}`.
+Sparsity is nominal: for `ch-*` it is the fraction of MLP channels, ≈ 2/3 of that in block weights.
+Random-type methods: mean over 3 seeds (range in brackets for compression). † = collapsed model (valid
+traversals < 0.1), so compression / distinction precision are vacuous. Compression std error ≈ 0.016–0.018
+at 1000 trials.
+
+**Compression precision** (dense: 0.458)
+
+| Sparsity | magnitude | wanda | random | ch-magnitude | ch-wanda | ch-random |
+|---|---|---|---|---|---|---|
+| 5% | 0.479 | 0.459 | 0.473 (0.463–0.483) | 0.485 | 0.462 | 0.429 (0.414–0.443) |
+| 10% | 0.446 | 0.477 | 0.436 (0.426–0.452) | 0.459 | 0.441 | 0.397 (0.387–0.417) |
+| 15% | 0.455 | 0.472 | 0.328 (0.323–0.337) | 0.453 | 0.431 | 0.335 (0.308–0.360) |
+| 20% | 0.465 | 0.461 | 0.167 (0.165–0.170) | 0.430 | 0.397 | 0.279 (0.257–0.306) |
+| 25% | 0.475 | 0.457 | 0.068 (0.058–0.075) | 0.396 | 0.363 | 0.197 (0.185–0.210) |
+| 50% | 0.450 | 0.399 | 0.001 (0.000–0.003)† | 0.089 | 0.075 | 0.006 (0.004–0.006) |
+| 75% | 0.001 | 0.008 | 0.850 (0.809–0.874)† | 0.005 | 0.085 | 0.000 (0.000–0.001)† |
+| 90% | 0.010† | 0.043† | 0.985 (0.975–1.000)† | 0.182† | 0.129† | 0.000 (0.000–0.000)† |
+
+**Next-token validity** (dense: 1.000)
+
+| Sparsity | magnitude | wanda | random | ch-magnitude | ch-wanda | ch-random |
+|---|---|---|---|---|---|---|
+| 5% | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| 10% | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| 15% | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| 20% | 1.000 | 1.000 | 0.999 | 1.000 | 1.000 | 1.000 |
+| 25% | 1.000 | 1.000 | 0.994 | 1.000 | 1.000 | 1.000 |
+| 50% | 1.000 | 1.000 | 0.679 | 0.999 | 0.995 | 0.972 |
+| 75% | 0.957 | 0.954 | 0.088 | 0.891 | 0.871 | 0.743 |
+| 90% | 0.565 | 0.588 | 0.037 | 0.634 | 0.718 | 0.549 |
+
+**Valid traversals** (dense: 0.990)
+
+| Sparsity | magnitude | wanda | random | ch-magnitude | ch-wanda | ch-random |
+|---|---|---|---|---|---|---|
+| 5% | 0.990 | 0.990 | 0.991 | 0.990 | 0.991 | 0.985 |
+| 10% | 0.992 | 0.990 | 0.986 | 0.993 | 0.991 | 0.981 |
+| 15% | 0.992 | 0.990 | 0.981 | 0.989 | 0.987 | 0.976 |
+| 20% | 0.992 | 0.991 | 0.966 | 0.985 | 0.988 | 0.969 |
+| 25% | 0.992 | 0.992 | 0.905 | 0.987 | 0.981 | 0.952 |
+| 50% | 0.992 | 0.988 | 0.012 | 0.914 | 0.808 | 0.571 |
+| 75% | 0.207 | 0.518 | 0.003 | 0.149 | 0.241 | 0.033 |
+| 90% | 0.000 | 0.001 | 0.009 | 0.000 | 0.081 | 0.000 |
+
+**Sampled routes valid** (dense: 0.622)
+
+| Sparsity | magnitude | wanda | random | ch-magnitude | ch-wanda | ch-random |
+|---|---|---|---|---|---|---|
+| 5% | 0.623 | 0.623 | 0.628 | 0.625 | 0.623 | 0.618 |
+| 10% | 0.621 | 0.621 | 0.616 | 0.614 | 0.625 | 0.608 |
+| 15% | 0.618 | 0.619 | 0.573 | 0.616 | 0.615 | 0.580 |
+| 20% | 0.621 | 0.621 | 0.412 | 0.606 | 0.599 | 0.541 |
+| 25% | 0.616 | 0.617 | 0.183 | 0.597 | 0.565 | 0.485 |
+| 50% | 0.592 | 0.548 | 0.000 | 0.281 | 0.109 | 0.022 |
+| 75% | 0.003 | 0.021 | 0.000 | 0.000 | 0.005 | 0.000 |
+| 90% | 0.000 | 0.000 | 0.000 | 0.000 | 0.001 | 0.000 |
+
+**Distinction recall** (dense: 0.991)
+
+| Sparsity | magnitude | wanda | random | ch-magnitude | ch-wanda | ch-random |
+|---|---|---|---|---|---|---|
+| 5% | 0.991 | 0.991 | 0.991 | 0.993 | 0.991 | 0.992 |
+| 10% | 0.991 | 0.991 | 0.986 | 0.990 | 0.991 | 0.989 |
+| 15% | 0.993 | 0.993 | 0.978 | 0.990 | 0.990 | 0.984 |
+| 20% | 0.991 | 0.993 | 0.946 | 0.987 | 0.986 | 0.979 |
+| 25% | 0.991 | 0.993 | 0.862 | 0.985 | 0.980 | 0.969 |
+| 50% | 0.986 | 0.986 | 0.112 | 0.886 | 0.787 | 0.681 |
+| 75% | 0.529 | 0.681 | 0.011 | 0.266 | 0.314 | 0.331 |
+| 90% | 0.100 | 0.060 | 0.003 | 0.095 | 0.192 | 0.254 |
+
+**Adversarial detours, p = 0.75** (dense: 0.63)
+
+| Sparsity | magnitude | wanda | random | ch-magnitude | ch-wanda | ch-random |
+|---|---|---|---|---|---|---|
+| 5% | 0.57 | 0.61 | 0.61 | 0.66 | 0.58 | 0.61 |
+| 10% | 0.62 | 0.62 | 0.58 | 0.67 | 0.59 | 0.53 |
+| 15% | 0.63 | 0.54 | 0.52 | 0.57 | 0.62 | 0.54 |
+| 20% | 0.56 | 0.55 | 0.33 | 0.60 | 0.55 | 0.43 |
+| 25% | 0.60 | 0.55 | 0.11 | 0.54 | 0.45 | 0.35 |
+| 50% | 0.67 | 0.60 | 0.02 | 0.22 | 0.14 | 0.06 |
+| 75% | 0.00 | 0.07 | 0.01 | 0.02 | 0.03 | 0.01 |
+| 90% | 0.00 | 0.00 | 0.02 | 0.00 | 0.00 | 0.00 |
+
+**Findings**
+1. **Random pruning degrades the world model while next-token accuracy is still perfect.**
+   - Next-token validity stays ≥ 0.999 up to 20% and valid traversals stay ≥ 0.96.
+   - Meanwhile compression falls from 0.47 (5%) to 0.33 (15%) and 0.17 (20%).
+   - Valid sampled routes fall from 62% to 40% over the same range.
+   - The new 5–20% points show this regime; the old grid started at 25%, already past it.
+2. **Magnitude and Wanda leave every metric at dense level up to 25%.** This covers compression,
+   distinction, sampled routes and detours. Magnitude also holds at 50%; Wanda starts slipping at 50%
+   (compression 0.399, sampled valid 55%).
+3. **Channel pruning declines gradually from about 20% of channels.**
+   - At low sparsity `ch-wanda` is slightly worse than `ch-magnitude` (0.363 vs 0.396 at 25%).
+   - `ch-random` declines from the first point (0.43 at 5%).
+   - Score-based channel selection protects the world model compared with random selection.
+4. **High compression at 75–90% random (0.85–0.99) is vacuous.** Those models complete almost no valid
+   walks, and their distinction recall is ≈ 0.01.

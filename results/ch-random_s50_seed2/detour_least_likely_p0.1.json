@@ -1,0 +1,9 @@
+{
+ "detour_type": "least_likely",
+ "detour_prob": 0.1,
+ "valid_traversal": 0.69,
+ "std": 0.04624932431938871,
+ "num_success": 69,
+ "num_total": 100,
+ "seconds": 45.40703272819519
+}

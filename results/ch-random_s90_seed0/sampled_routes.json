@@ -1,0 +1,15 @@
+{
+ "routes": 1000,
+ "seed": 0,
+ "frac_valid": 0.0,
+ "frac_illegal": 1.0,
+ "frac_no_end": 0.0,
+ "first_illegal_word_type": {
+  "direction": 938,
+  "end": 4,
+  "other": 58
+ },
+ "distinct_false_roads": 884,
+ "distinct_early_end_intersections": 4,
+ "seconds": 42.251487731933594
+}
