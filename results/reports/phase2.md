@@ -124,9 +124,8 @@ out-of-sample Wanda (C4 or IN) / random. The CKA versions (`_cka`) follow the mu
 - **Size figures** (Pareto): **Pareto frontiers** of alignment vs. effective size (parameters, log x), where
   effective size = non-zero parameters used for features (all parameters except `lm_head`, minus pruned weights;
   `results/param_counts.csv`). Panels: magnitude and out-of-sample Wanda (random left out). Black (solid): the dense
-  family's frontier (labelled; ViT-H+ drops out because ViT-L, smaller, aligns better). Dotted (grey
-  ): the frontier **expanded** by adding that method's pruned configs (all sizes, including the 5–20% runs)
-  to the dense models, drawn as the upper envelope of the two smoothed curves (PCHIP in log size); the shaded area is
+  family's frontier (labelled; ViT-H+ drops out because ViT-L, smaller, aligns better). Dashed (gold): the frontier **expanded** by adding that method's pruned configs (all sizes, including the 5–20% runs)
+  to the dense models, drawn as the upper envelope of the two smoothed curves (PCHIP in log size); the gold shaded area is
   the gain from pruning. Solid markers: pruned configs on the expanded frontier; faded: pruned configs below it.
   Only configs below 50% sparsity (5–25%) are included. Qwen3 axis and configs cut at 500M effective parameters; DINOv3
   configs below half the smallest dense model omitted. Unstructured pruning only (no Pareto figures for channel
@@ -344,7 +343,9 @@ CKA versions:
 
 ### Alignment vs. perplexity (Qwen3)
 
-Same data as above with sparsity taken out. x = WikiText-2 perplexity (log scale; lower is better). y = alignment with dense ViT-7B at the fixed layers, eval set 0. One panel
+Same data as above with sparsity taken out. x = WikiText-2 perplexity (log scale; lower is better). In this and the
+next two figures x is performance *degradation* (perplexity, 1 − HellaSwag accuracy, 1 − ImageNet accuracy), so the
+dense model is at the left and worse models lie to the right. y = alignment with dense ViT-7B at the fixed layers, eval set 0. One panel
 per model size, colour = pruning method. Each line runs from the dense model (star) through 5% → 90% sparsity
 (channel fraction c for channel pruning). Random: mean over 3 seeds (of alignment and of log-perplexity).
 `plot_ppl_alignment.py`.
@@ -368,12 +369,12 @@ CKA versions:
 ![Qwen3, unstructured (CKA)](../../figures/phase2_ppl_alignment_cka.png)
 ![Qwen3, MLP channel (CKA)](../../figures/phase2_ppl_alignment_channel_cka.png)
 
-### Alignment vs. HellaSwag accuracy (Qwen3)
+### Alignment vs. HellaSwag error (Qwen3)
 
 A downstream task in place of perplexity. HellaSwag (sentence completion, 4 choices, chance 25%), zero-shot, on the
 full validation set (10,042 items), with lm-evaluation-harness; we report `acc_norm` (length-normalized). Every pruned
 Qwen3 config was evaluated (`eval_lm.py`, `results/hellaswag/<model>/<method>.csv`; random: 3 seeds). Same layout as
-above: x = HellaSwag accuracy, y = alignment with dense ViT-7B at the fixed layers, eval set 0. `plot_hs_alignment.py`.
+above: x = HellaSwag error (1 − accuracy; higher = worse, chance 0.75), y = alignment with dense ViT-7B at the fixed layers, eval set 0. `plot_hs_alignment.py`.
 
 ![Qwen3, unstructured: alignment vs. HellaSwag](../../figures/phase2_hs_alignment_mutual_knn.png)
 ![Qwen3, MLP channel: alignment vs. HellaSwag](../../figures/phase2_hs_alignment_channel_mutual_knn.png)
@@ -406,9 +407,9 @@ CKA versions:
 ![Qwen3, unstructured (CKA)](../../figures/phase2_hs_alignment_cka.png)
 ![Qwen3, MLP channel (CKA)](../../figures/phase2_hs_alignment_channel_cka.png)
 
-### Alignment vs. ImageNet accuracy (DINOv3)
+### Alignment vs. ImageNet error (DINOv3)
 
-The vision counterpart of the figure above. x = ImageNet k-NN top-1 accuracy (higher is better); y = alignment with
+The vision counterpart of the figure above. x = ImageNet error (1 − k-NN top-1 accuracy; higher = worse); y = alignment with
 dense Qwen3-14B at the fixed layers, eval set 0. One panel per model size, colour = pruning method; each line runs from
 the dense model (star) through 5% → 90% sparsity (channel fraction c for channel pruning). Random: mean over 3 seeds.
 `plot_acc_alignment.py`.

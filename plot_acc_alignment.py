@@ -3,7 +3,7 @@ The vision counterpart of plot_ppl_alignment.py (same layout: 2 x 3 grid, 7 in w
 
     python plot_acc_alignment.py [--metric mutual_knn|cka]
 
-x: ImageNet k-NN top-1 accuracy (%) (higher is better).
+x: ImageNet error, 1 - k-NN top-1 accuracy (higher = worse).
 y: alignment with dense Qwen3-14B at the fixed layers, eval set 0.
 Each method's configs are joined in order of sparsity (5 -> 90%), starting from the dense model (black star).
 Random: mean over 3 seeds of alignment and of accuracy.
@@ -35,14 +35,14 @@ plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor":
 
 acc = pd.concat([pd.read_csv(f) for f in glob.glob("results/imagenet/*/*.csv")])
 acc = acc.groupby(["model", "method", "sparsity", "seed"], as_index=False).imagenet_knn_top1.last()
-a = (acc.groupby(["model", "method", "sparsity"]).imagenet_knn_top1.mean() * 100).rename("acc")
+a = (1 - acc.groupby(["model", "method", "sparsity"]).imagenet_knn_top1.mean()).rename("acc")  # error rate
 a.index = a.index.set_names(["model_x", "method_x", "sparsity_x"])
 d = pd.read_csv("results/phase2_cross_vit.csv")
 d = d[(d.metric == MET) & (d.model_y == "qwen3-14b")]
 g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean")).join(a)
 p1 = pd.read_csv("results/phase1_cross.csv")
 dense = p1[(p1.metric == MET) & (p1.model_x == "qwen3-14b")].set_index("model_y").score
-dense_acc = acc[acc.method == "none"].set_index("model").imagenet_knn_top1 * 100
+dense_acc = 1 - acc[acc.method == "none"].set_index("model").imagenet_knn_top1
 
 
 def figure(ch):
@@ -59,17 +59,17 @@ def figure(ch):
             ax.plot(x, y, color=col, lw=1.4, alpha=0.9, zorder=2)
             ax.scatter(x[1:], y[1:], s=22, zorder=3, color=col)
         ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
-        ax.set_xlim(-3, 88)
-        ax.set_xticks([0, 20, 40, 60, 80])
+        ax.set_xlim(0.1, 1.03)
+        ax.set_xticks([0.2, 0.4, 0.6, 0.8, 1.0])
         ax.set_title(NICE[m], fontsize=9.5, color=INK)
         ax.grid(color=GRID, lw=0.8)
     lab = {k: (("channel " + v[0]) if ch else v[0], v[1]) for k, v in BASE.items()}
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
-    fig.supxlabel("ImageNet k-NN top-1 accuracy (%)", fontsize=9.5)
+    fig.supxlabel("ImageNet error (1 − k-NN top-1 accuracy)", fontsize=9.5)
     fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
     fig.legend(handles=h, loc="upper center", bbox_to_anchor=(0.5, -0.005), ncol=4, frameon=False, fontsize=8.5)
-    fig.suptitle("Pruned Vision Model Alignment vs ImageNet Accuracy" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense language model (Qwen3-14B)",
+    fig.suptitle("Pruned Vision Model Alignment vs ImageNet Error" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense language model (Qwen3-14B)",
                  fontsize=11)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/phase2_acc_alignment{'_channel' if ch else ''}_{MET}.png"

@@ -3,7 +3,7 @@ Same layout as plot_ppl_alignment.py (2 x 3 grid, 7 in wide), with HellaSwag in 
 
     python plot_hs_alignment.py [--metric mutual_knn|cka]
 
-x: HellaSwag zero-shot accuracy (acc_norm, full validation set, %); dotted line = chance (25%).
+x: HellaSwag error, 1 - zero-shot accuracy (acc_norm, full validation set; higher = worse); dotted line = chance (0.75).
 y: alignment with dense DINOv3 ViT-7B at the fixed layers, eval set 0.
 Each method's configs are joined in order of sparsity (5 -> 90%), starting from the dense model (black star).
 Random: mean over 3 seeds of alignment and of accuracy.
@@ -36,7 +36,7 @@ plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor":
 d = pd.read_csv("results/phase2_cross_llm.csv")
 d = d[(d.metric == MET) & (d.model_y == "dinov3-vit7b16") & ~d.method_x.isin(["wanda", "ch-wanda"])].copy()  # Wanda-WIT: removed
 hs = pd.concat([pd.read_csv(f) for f in glob.glob("results/hellaswag/*/*.csv")])
-hs = hs.assign(acc=hs.acc_norm * 100)[["model", "method", "sparsity", "seed", "acc"]]
+hs = hs.assign(acc=1 - hs.acc_norm)[["model", "method", "sparsity", "seed", "acc"]]  # error rate: 1 - accuracy
 d = d.merge(hs, left_on=["model_x", "method_x", "sparsity_x", "seed_x"], right_on=["model", "method", "sparsity", "seed"])
 g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean"), acc=("acc", "mean"))
 dense_acc = hs[hs.method == "none"].set_index("model").acc
@@ -59,20 +59,20 @@ def figure(ch):
             ax.plot(x, y, color=col, lw=1.4, alpha=0.9, zorder=2)
             ax.scatter(x[1:], y[1:], s=22, zorder=3, color=col)
         ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
-        ax.axvline(25, color=MUTED, lw=1, ls=":", zorder=1)
-        ax.set_xlim(20, 85)
-        ax.set_xticks([25, 40, 60, 80])
+        ax.axvline(0.75, color=MUTED, lw=1, ls=":", zorder=1)
+        ax.set_xlim(0.15, 0.8)
+        ax.set_xticks([0.2, 0.4, 0.6, 0.75])
         ax.set_title(NICE[m], fontsize=9.5, color=INK)
         ax.grid(color=GRID, lw=0.8)
     lab = {k: (("channel " + v[0]) if ch else v[0], v[1]) for k, v in BASE.items()}
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense"),
-          Line2D([], [], color=MUTED, lw=1, ls=":", label="chance (25%)")]
-    fig.supxlabel("HellaSwag zero-shot accuracy (%)", fontsize=9.5)
+          Line2D([], [], color=MUTED, lw=1, ls=":", label="chance (0.75)")]
+    fig.supxlabel("HellaSwag error (1 − zero-shot accuracy)", fontsize=9.5)
     fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
     leg_ax.axis("off")
     leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
-    fig.suptitle("Pruned Language Model Alignment vs HellaSwag Accuracy" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense vision model (DINOv3-7B)",
+    fig.suptitle("Pruned Language Model Alignment vs HellaSwag Error" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense vision model (DINOv3-7B)",
                  fontsize=11)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/phase2_hs_alignment{'_channel' if ch else ''}_{MET}.png"

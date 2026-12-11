@@ -256,6 +256,27 @@ def smooth(ax, x, y, **kw):
     ax.plot(np.exp(xs), PchipInterpolator(lx, y)(xs), **kw)
 
 
+def compress_low(axes, ys, dense_min, k=4.0):
+    """Piecewise-linear y-axis: values below t (just under the smallest dense model's alignment) are drawn k times
+    compressed, so collapsed configs stay visible without flattening the frontier. Dashed line at t. Returns (t, k)."""
+    step = 0.01 if dense_min < 0.3 else 0.05
+    t = np.floor(dense_min * 0.85 / step) * step
+    fwd = lambda y: np.where(y >= t, y, t - (t - y) / k)  # noqa: E731
+    inv = lambda y: np.where(y >= t, y, t - (t - y) * k)  # noqa: E731
+    lo, hi = ys.min(), ys.max()
+    up = [v for v in plt.MaxNLocator(5).tick_values(t, hi) if v >= t - 1e-9]
+    down = [v for v in plt.MaxNLocator(2).tick_values(lo, t) if v < t - 0.4 * (t - lo)]  # clear of t's label
+    ticks = sorted({round(v, 3) for v in np.r_[down, up] if lo - 1e-9 <= v <= hi + 0.01})
+    pad = (hi - t) * 0.06
+    for ax in axes.flat:
+        ax.set_yscale("function", functions=(fwd, inv))
+        ax.set_ylim(lo - pad * k * 0.5, hi + pad)
+        ax.yaxis.set_major_locator(plt.FixedLocator(ticks))
+        ax.yaxis.set_minor_locator(plt.NullLocator())
+        ax.axhline(t, color=MUTED, lw=0.8, ls="--", zorder=1)
+    return t, k
+
+
 def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, show_all=False):
     """Pareto frontiers of alignment vs. effective size (relative to the biggest dense model, log x), one panel per
     method: the dense family's frontier (black) and the frontier of that method's pruned configs pooled over all
@@ -275,7 +296,7 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
     min_eff = PARETO_MIN_EFF_LLM if llm else PARETO_MIN_FRAC * tot.reindex(models).min()
     ok = ((d.eff.values >= min_eff) & (d.sparsity_c.values < PARETO_MAX_SPARSITY - 1e-9)
           & ~d.sparsity_c.round(2).isin(HIDE_SPARSITIES).values)
-    acc = MUTED  # neutral, so it does not compete with the categorical size colours
+    acc, acc_dark = "#E6A817", "#9A6B00"  # gold: not one of the size colours, so the gain stands out
     onc = np.zeros(len(d), bool)  # on the expanded frontier (dense + pruned)
     dfull = dense.loc[models].assign(eff=tot.reindex(models).values)
     for meth, g in d[ok].groupby("method"):
@@ -310,8 +331,8 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         inside = (lg >= ldd.min()) & (lg <= ldd.max())
         yd = np.where(inside, dense_at(np.clip(lg, ldd.min(), ldd.max())), -np.inf)
         env = np.maximum(ye, yd)
-        ax.plot(np.exp(lg), env, color=acc, lw=1.8, ls=":", zorder=3)
-        ax.fill_between(np.exp(lg[inside]), yd[inside], env[inside], color=acc, alpha=0.18, lw=0, zorder=1)
+        ax.fill_between(np.exp(lg[inside]), yd[inside], env[inside], color=acc, alpha=0.45, lw=0, zorder=1)
+        ax.plot(np.exp(lg), env, color=acc_dark, lw=2.0, ls=(0, (4, 2)), zorder=3)
         q = x[~x.dense]
         lq = np.log(q.eff.values)
         qin = (lq >= ldd.min()) & (lq <= ldd.max())
@@ -321,7 +342,7 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         rest = pr[[(round(u), round(v, 6)) not in on_f for u, v in zip(pr.eff, pr.score)]]
         ax.scatter(rest.eff, rest.score, s=32, color=[colors[m] for m in rest.model], alpha=0.3, edgecolors="none",
                    zorder=2.5)
-    fig, axes, colors = panels(d, grid, models, draw, h=3.1, palette=CAT6)
+    fig, axes, colors = panels(d, grid, models, draw, h=3.6 if show_all else 3.1, palette=CAT6)
     if show_all:
         lo = d[d.method.isin([m for r in grid for m in r])].eff.min() / 1.3
     else:
@@ -337,15 +358,21 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         ax.xaxis.set_minor_locator(plt.NullLocator())
         ax.xaxis.set_major_formatter(plt.FuncFormatter(
             lambda v, _: f"{v / 1e9:g}B" if v >= 1e9 else f"{v / 1e6:g}M"))
+    if show_all:  # compress the collapsed range so the frontier keeps most of the height
+        t, k = compress_low(axes, d[d.method.isin([m for r in grid for m in r])].score_fixed, dd.score.min())
     for ax in axes[-1]:
         ax.set_xlabel("effective size (parameters, log)")
     for ax in axes[:, 0]:
         ax.set_ylabel(f"alignment ({MNAME})")
     finish(fig, axes, colors, models, family,
            "Pareto Frontier of Alignment: Dense vs Pruned"
-           + ("  (all pruned configs, including collapsed ones)" if show_all else ""),
+           + (f"  (all pruned configs, including collapsed ones; alignment below {t:g} on a {k:g}× compressed scale)"
+              if show_all else ""),
            [Line2D([], [], ls="none", marker="o", ms=6, mfc=MUTED, mec="none", alpha=0.3,
-                   label="pruned, off frontier")],
+                   label="pruned, off frontier"),
+            Line2D([], [], color=INK, lw=1.5, label="dense frontier"),
+            Line2D([], [], color=acc_dark, lw=2.0, ls=(0, (4, 2)), label="expanded frontier\n(dense + pruned)"),
+            Patch(color=acc, alpha=0.45, lw=0, label="gain from pruning")],
            legend_title=f"{family} size", right=True)
     save(fig, name)
     shown, _ = cap_cut(d, dense, models, cap_col, llm)
