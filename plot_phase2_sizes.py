@@ -16,8 +16,9 @@ Outputs (figures/<name>_<metric>.{png,pdf}):
   (capability: alignment vs. 1 - bpb / ImageNet accuracy and the dense linear fit are computed for the CSV below,
    but no longer drawn)
   results/phase2_capability_line_<metric>.csv  per pruned config: fitted dense line at its capability and the excess
-  phase2_frontier_{vit,llm}             alignment vs. effective size / biggest dense model (log), every pruned size
-                                        + its sigmoid fit; dense family (black) as size reference
+  phase2_frontier_{vit,llm}[_all]       Pareto frontier of alignment vs. effective size (log), unstructured magnitude and
+                                        Wanda; dense family (black) as reference. _all: every pruned config is drawn
+                                        (all sparsities and sizes, collapsed ones included), frontier over all of them
   results/phase2_frontier_<metric>.csv  per pruned config: frontier alignment at its effective size (log-linear
                                         interpolation of the dense family; NaN outside its size range) and the excess
 """
@@ -255,13 +256,14 @@ def smooth(ax, x, y, **kw):
     ax.plot(np.exp(xs), PchipInterpolator(lx, y)(xs), **kw)
 
 
-def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits):
+def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, show_all=False):
     """Pareto frontiers of alignment vs. effective size (relative to the biggest dense model, log x), one panel per
     method: the dense family's frontier (black) and the frontier of that method's pruned configs pooled over all
     source sizes (orange; markers coloured by the size they were pruned from). Frontier = best alignment reachable at
     or below a given effective size, drawn as a smooth monotone curve (PCHIP in log size) through the frontier points
     (dense solid, pruned dotted). Pruned configs below PARETO_MIN_FRAC x the smallest dense model are dropped before
-    the frontier is computed. Returns all configs with an on_pareto flag (per method) and the dense excess (log-linear
+    the frontier is computed. show_all: draw every pruned config (all sizes and sparsities, collapsed ones included)
+    and the expanded frontier over all of them; the returned flags always use the standard cuts. Returns all configs with an on_pareto flag (per method) and the dense excess (log-linear
     interpolation of the dense family; NaN outside the dense size range)."""
     big = models[-1]
     bigname = f"Qwen3-{NICE[big]}" if llm else f"DINOv3 ViT-{NICE[big]}"
@@ -292,7 +294,9 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits):
                         ha="center", fontsize=7, color=MUTED, zorder=5)
         # expanded frontier: Pareto over dense + this method's pruned configs
         dall = dfull[["eff", "score"]]
-        pr = e[(e.eff >= min_eff) & (e.sparsity_c < PARETO_MAX_SPARSITY - 1e-9)][["eff", "score_fixed", "model"]].rename(columns={"score_fixed": "score"})
+        keep = (~e.sparsity_c.round(2).isin(HIDE_SPARSITIES) if show_all
+                else (e.eff >= min_eff) & (e.sparsity_c < PARETO_MAX_SPARSITY - 1e-9))
+        pr = e[keep][["eff", "score_fixed", "model"]].rename(columns={"score_fixed": "score"})
         allp = pd.concat([dall.assign(model=dall.index, dense=True), pr.assign(dense=False)], ignore_index=True)
         x = allp[pareto(allp.eff.values, allp.score.values)].sort_values("eff")
         if x.eff.max() < tot[big]:  # run the expanded frontier on to the biggest dense model
@@ -318,9 +322,13 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits):
         ax.scatter(rest.eff, rest.score, s=32, color=[colors[m] for m in rest.model], alpha=0.3, edgecolors="none",
                    zorder=2.5)
     fig, axes, colors = panels(d, grid, models, draw, h=3.1, palette=CAT6)
-    lo = min_eff if llm else min(dd.eff.min(), d[d.on_pareto_expanded].eff.min()) / 1.3
+    if show_all:
+        lo = d[d.method.isin([m for r in grid for m in r])].eff.min() / 1.3
+    else:
+        lo = min_eff if llm else min(dd.eff.min(), d[d.on_pareto_expanded].eff.min()) / 1.3
     hi = tot[big] * 1.4
-    mults = (1, 2, 5) if np.log10(hi / lo) < 2.2 else (1, 3)  # fewer ticks when the range spans > 2 decades
+    span = np.log10(hi / lo)  # fewer ticks the more decades the axis spans
+    mults = (1, 2, 5) if span < 2.2 else ((1, 3) if span < 3.2 else (1,))
     ticks = [m * 10.0 ** k for k in range(6, 12) for m in mults if lo <= m * 10.0 ** k <= hi]
     for ax in axes.flat:
         ax.set_xscale("log")
@@ -334,7 +342,8 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits):
     for ax in axes[:, 0]:
         ax.set_ylabel(f"alignment ({MNAME})")
     finish(fig, axes, colors, models, family,
-           "Pareto Frontier of Alignment: Dense vs Pruned",
+           "Pareto Frontier of Alignment: Dense vs Pruned"
+           + ("  (all pruned configs, including collapsed ones)" if show_all else ""),
            [Line2D([], [], ls="none", marker="o", ms=6, mfc=MUTED, mec="none", alpha=0.3,
                    label="pruned, off frontier")],
            legend_title=f"{family} size", right=True)
@@ -417,8 +426,12 @@ def family_figs(d, dense, grid, models, family, t, tag, cap_col, llm, partner):
     for row, suf in zip(grid, ROWS):
         tt = t + (" — MLP channel pruning" if suf else " — unstructured pruning")
         cap = capability_fig(d, dense, [row], models, family, cap_col, tt, f"phase2_capability_{tag}{suf}", llm)
-        prow = [m for m in row if not m.endswith("random")]  # Pareto figures: no random column
-        fr = frontier(d, dense, [prow], models, family, tt, f"phase2_frontier_{tag}{suf}", cap_col, llm, sp)
+    # Pareto figures: unstructured magnitude and Wanda only (no random, no channel pruning). The flags in the returned
+    # table are per method over all of d, so they do not depend on which methods are drawn.
+    prow = [m for m in grid[0] if not m.endswith("random")]
+    tt = t + " — unstructured pruning"
+    fr = frontier(d, dense, [prow], models, family, tt, f"phase2_frontier_{tag}", cap_col, llm, sp)
+    frontier(d, dense, [prow], models, family, tt, f"phase2_frontier_{tag}_all", cap_col, llm, sp, show_all=True)
     sp_out.append(sp)
     cap_out.append(cap)
     out.append(fr.assign(partner=partner))

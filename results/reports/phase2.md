@@ -121,15 +121,18 @@ out-of-sample Wanda (C4 or IN) / random. The CKA versions (`_cka`) follow the mu
   Huh et al. Fig. 3 relation) or on ImageNet k-NN accuracy (DINOv3), and each pruned config is compared with that
   line at its own capability (finding 10). Configs at sparsity (channel fraction c) 5, 10, 15, 20, 25 and 50%.
   Per-config distance to the line (all configs, `shown` column): `results/phase2_capability_line_{mutual_knn,cka}.csv`.
-- **Size figures** (Pareto, last four): **Pareto frontiers** of alignment vs. effective size (parameters, log x), where
+- **Size figures** (Pareto): **Pareto frontiers** of alignment vs. effective size (parameters, log x), where
   effective size = non-zero parameters used for features (all parameters except `lm_head`, minus pruned weights;
   `results/param_counts.csv`). Panels: magnitude and out-of-sample Wanda (random left out). Black (solid): the dense
   family's frontier (labelled; ViT-H+ drops out because ViT-L, smaller, aligns better). Dotted (grey
   ): the frontier **expanded** by adding that method's pruned configs (all sizes, including the 5–20% runs)
   to the dense models, drawn as the upper envelope of the two smoothed curves (PCHIP in log size); the shaded area is
   the gain from pruning. Solid markers: pruned configs on the expanded frontier; faded: pruned configs below it.
-  Only configs below 50% sparsity (5–25%; channel fraction for channel pruning) are included. Qwen3 axis and configs cut at
-  500M effective parameters; DINOv3 configs below half the smallest dense model omitted.
+  Only configs below 50% sparsity (5–25%) are included. Qwen3 axis and configs cut at 500M effective parameters; DINOv3
+  configs below half the smallest dense model omitted. Unstructured pruning only (no Pareto figures for channel
+  pruning; its frontier flags are still in the CSV). **"All configs" version:** the same figure with every pruned
+  config drawn (all sparsities up to 90% and all sizes, including models whose alignment has collapsed), and the
+  expanded frontier taken over all of them.
   Frontier membership: `on_pareto` (pruned only) and `on_pareto_expanded` (with dense) in
   `results/phase2_frontier_{mutual_knn,cka}.csv`.
 
@@ -165,18 +168,18 @@ the first pruned point x.
 | channel random | 0.15 | 0.25 | 0.24 | 0.26 | 0.44 | 0.49 |
 
 ![Qwen3 Pareto, unstructured](../../figures/phase2_frontier_llm_mutual_knn.png)
-![Qwen3 Pareto, channel](../../figures/phase2_frontier_llm_channel_mutual_knn.png)
+![Qwen3 Pareto, unstructured, all configs](../../figures/phase2_frontier_llm_all_mutual_knn.png)
 ![DINOv3 Pareto, unstructured](../../figures/phase2_frontier_vit_mutual_knn.png)
-![DINOv3 Pareto, channel](../../figures/phase2_frontier_vit_channel_mutual_knn.png)
+![DINOv3 Pareto, unstructured, all configs](../../figures/phase2_frontier_vit_all_mutual_knn.png)
 
 **The same figures under CKA** (fixed layers, eval set 0; collapse floor and dense references recomputed under CKA).
 
 ![Sparsity, unstructured, both families (CKA)](../../figures/phase2_sparsity_combined_cka.png)
 ![Sparsity, MLP channel, both families (CKA)](../../figures/phase2_sparsity_combined_channel_cka.png)
 ![Qwen3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_llm_cka.png)
-![Qwen3 Pareto, channel (CKA)](../../figures/phase2_frontier_llm_channel_cka.png)
+![Qwen3 Pareto, all configs (CKA)](../../figures/phase2_frontier_llm_all_cka.png)
 ![DINOv3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_vit_cka.png)
-![DINOv3 Pareto, channel (CKA)](../../figures/phase2_frontier_vit_channel_cka.png)
+![DINOv3 Pareto, all configs (CKA)](../../figures/phase2_frontier_vit_all_cka.png)
 
 **Findings**
 
@@ -618,7 +621,7 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
 - `results/phase2[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)
 - `results/phase2_cross_llm_k{5,20}.csv`
 - `results/imagenet/<model>/<method>.csv`
-- `figures/phase2_frontier_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined[_channel]_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
+- `figures/phase2_frontier_{llm,vit}[_all]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined[_channel]_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
 - `figures/phase2_dualaxis_{llm,vit}[_channel]_{mutual_knn,cka}.png` (`plot_dualaxis.py`)
 - `figures/phase2_ppl_alignment[_channel]_{mutual_knn,cka}.png` (`plot_ppl_alignment.py`)
 - `results/phase2_capability_line_{mutual_knn,cka}.csv`, `results/phase2_collapse_{mutual_knn,cka}.csv`
