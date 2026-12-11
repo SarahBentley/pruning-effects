@@ -372,6 +372,28 @@ CKA versions:
 ![Qwen3, unstructured (CKA)](../../figures/phase2_ppl_alignment_cka.png)
 ![Qwen3, MLP channel (CKA)](../../figures/phase2_ppl_alignment_channel_cka.png)
 
+### Alignment vs. ImageNet accuracy (DINOv3)
+
+The vision counterpart of the figure above. x = ImageNet k-NN top-1 accuracy (higher is better); y = alignment with
+dense Qwen3-14B at the fixed layers, eval set 0. One panel per model size, colour = pruning method; each line runs from
+the dense model (star) through 5% → 90% sparsity (channel fraction c for channel pruning). Random: mean over 3 seeds.
+`plot_acc_alignment.py`.
+
+![DINOv3, unstructured: alignment vs. ImageNet accuracy](../../figures/phase2_acc_alignment_mutual_knn.png)
+![DINOv3, MLP channel: alignment vs. ImageNet accuracy](../../figures/phase2_acc_alignment_channel_mutual_knn.png)
+
+- **For vision models, alignment follows accuracy closely, whatever the method.** Over all 390 pruned DINOv3 configs
+  (6 sizes, unstructured and channel), alignment and ImageNet accuracy correlate at r = 0.98, and in most panels the
+  three methods lie on one curve. This differs from Qwen3, where at the same perplexity magnitude pruning keeps much
+  more alignment than the other methods.
+- The visible exceptions are on ViT-7B, where unstructured random and channel magnitude sit below the other methods
+  at intermediate accuracy (random at 59% accuracy: 0.091; channel magnitude at 50%: 0.068).
+
+CKA versions:
+
+![DINOv3, unstructured (CKA)](../../figures/phase2_acc_alignment_cka.png)
+![DINOv3, MLP channel (CKA)](../../figures/phase2_acc_alignment_channel_cka.png)
+
 ### Fixed layers vs. max over layers
 
 Every cross-modal score is computed two ways (Setup): **max** over all layer pairs, as in Huh et al., and **fixed** at
