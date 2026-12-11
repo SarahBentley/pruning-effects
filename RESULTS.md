@@ -12,21 +12,39 @@ to 2% of it (Figure 1). The gap widens at high sparsity. Some loss of accuracy t
 2023; Sun et al., 2024), but the world model collapses much further. At 90%, the model still predicts a legal next
 move 57–59% of the time, but completes at most 8% of navigation tasks.
 
+![Figure 1](results/figures/story_metrics.png)
+
+*Figure 1. Next-token accuracy vs. world-model metrics under Wanda pruning, relative to the unpruned model.*
+
 **The damage is visible in the model's map of Manhattan.** Reconstructing the street network from the
 model's routes shows what it has lost (Figure 2). At 75% sparsity, the map has 49% more false streets
 than the unpruned model's, while it still uses nearly all real streets. At 90%, a third of the real
 streets disappear from the map altogether.
+
+![Figure 2](results/figures/maps_far_wanda.png)
+
+![Figure 2](results/figures/maps_zoom_wanda.png)
+
+*Figure 2. Reconstructed maps of Manhattan at 0–90% Wanda sparsity. Top: full view; bottom: lower-Manhattan close-up. Red = false streets.*
 
 **The pruned model is not just a generally weaker model.** After retraining with the pruning mask
 fixed, every pruned model matches the unpruned model's validation loss (0.420) and next-token accuracy
 (1.000). Their world models still differ: at 90% sparsity, compression is only half of the unpruned
 model's (0.22–0.27 vs. 0.44; Figure 3).
 
+![Figure 3](results/figures/retraining.png)
+
+*Figure 3. World-model metrics before and after retraining with the pruning mask fixed.*
+
 **The pattern holds across pruning methods.** For all six methods, the world-model metrics fall before
 next-token accuracy (Figure 4). The methods rank as they usually do for language models: score-based
 selection beats random, and unstructured pruning beats structured. The world-model metrics separate
 the methods sooner, and sometimes where accuracy does not. Wanda and magnitude pruning have nearly
 identical accuracy, but at 75% Wanda keeps 52% of navigation tasks valid, against 21% for magnitude.
+
+![Figure 4](results/figures/core_metrics.png)
+
+*Figure 4. All metrics vs. fraction of block weights removed, for all six pruning methods.*
 
 **A possible explanation.** Next-token accuracy only checks the most likely move, while pruning may add
 small probabilities to illegal moves without changing that top choice. Under random pruning at 20%, the
@@ -37,15 +55,6 @@ whether these probabilities cause the drop in compression.
 
 Predictive accuracy and loss therefore cannot certify that a pruned model's world model is intact.
 When pruned models are used to plan or navigate, the world model should be evaluated directly.
-
-> **Figure 1.** Next-token accuracy vs. world-model metrics under Wanda pruning, relative to the
-> unpruned model (`story_metrics.png`).
-> **Figure 2.** Reconstructed maps of Manhattan at 0–90% Wanda sparsity, full view and lower-Manhattan
-> close-up; red = false streets (`maps_far_wanda.png`, `maps_zoom_wanda.png`).
-> **Figure 3.** World-model metrics before and after retraining with the pruning mask fixed
-> (`retraining.png`).
-> **Figure 4.** All metrics vs. fraction of block weights removed, for all six pruning methods
-> (`core_metrics.png`).
 
 ---
 
