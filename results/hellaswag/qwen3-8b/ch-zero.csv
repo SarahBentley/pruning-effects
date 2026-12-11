@@ -1,0 +1,2 @@
+model,method,sparsity,seed,achieved_sparsity,task,num_fewshot,subset,n,acc,acc_norm
+qwen3-8b,ch-zero,1.0,0,0.7826087882265377,hellaswag,0,full,10042,0.25363473411670984,0.26309500099581756
