@@ -133,14 +133,13 @@ out-of-sample Wanda (C4 or IN) / random. The CKA versions (`_cka`) follow the mu
   Frontier membership: `on_pareto` (pruned only) and `on_pareto_expanded` (with dense) in
   `results/phase2_frontier_{mutual_knn,cka}.csv`.
 
-**Figure S. Pruned Qwen3 (top, blue) and pruned DINOv3 (bottom, orange), unstructured pruning.**
+**Figure S. Alignment vs. sparsity: pruned Qwen3 (top, blue) and pruned DINOv3 (bottom, orange).** Unstructured
+pruning, then MLP channel pruning. x = block-weight sparsity (for channel pruning, the fraction of all block weights
+removed, not the channel fraction c).
 
 ![Sparsity, unstructured, both families](../../figures/phase2_sparsity_combined_mutual_knn.png)
 
-![Qwen3 sparsity, unstructured](../../figures/phase2_sparsity_llm_mutual_knn.png)
-![Qwen3 sparsity, channel](../../figures/phase2_sparsity_llm_channel_mutual_knn.png)
-![DINOv3 sparsity, unstructured](../../figures/phase2_sparsity_vit_mutual_knn.png)
-![DINOv3 sparsity, channel](../../figures/phase2_sparsity_vit_channel_mutual_knn.png)
+![Sparsity, MLP channel, both families](../../figures/phase2_sparsity_combined_channel_mutual_knn.png)
 
 **Table C1. Collapse sparsity s½ (block-weight sparsity), Qwen3 vs. dense ViT-7B, mutual k-NN.** "<x": collapsed before
 the first pruned point x.
@@ -173,17 +172,11 @@ the first pruned point x.
 **The same figures under CKA** (fixed layers, eval set 0; collapse floor and dense references recomputed under CKA).
 
 ![Sparsity, unstructured, both families (CKA)](../../figures/phase2_sparsity_combined_cka.png)
-![Qwen3 sparsity, unstructured (CKA)](../../figures/phase2_sparsity_llm_cka.png)
-![Qwen3 sparsity, channel (CKA)](../../figures/phase2_sparsity_llm_channel_cka.png)
-![DINOv3 sparsity, unstructured (CKA)](../../figures/phase2_sparsity_vit_cka.png)
-![DINOv3 sparsity, channel (CKA)](../../figures/phase2_sparsity_vit_channel_cka.png)
+![Sparsity, MLP channel, both families (CKA)](../../figures/phase2_sparsity_combined_channel_cka.png)
 ![Qwen3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_llm_cka.png)
 ![Qwen3 Pareto, channel (CKA)](../../figures/phase2_frontier_llm_channel_cka.png)
 ![DINOv3 Pareto, unstructured (CKA)](../../figures/phase2_frontier_vit_cka.png)
 ![DINOv3 Pareto, channel (CKA)](../../figures/phase2_frontier_vit_channel_cka.png)
-
-Also: `figures/phase2_retention_sparsity_{llm,vit}_*.png` (alignment retention = pruned / dense vs. block-weight
-sparsity).
 
 **Findings**
 
@@ -625,7 +618,7 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
 - `results/phase2[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)
 - `results/phase2_cross_llm_k{5,20}.csv`
 - `results/imagenet/<model>/<method>.csv`
-- `figures/phase2_{sparsity,retention_sparsity,frontier}_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
+- `figures/phase2_frontier_{llm,vit}[_channel]_{mutual_knn,cka}.png`, `figures/phase2_sparsity_combined[_channel]_{mutual_knn,cka}.png` (`plot_phase2_sizes.py`; frontier = Pareto figures)
 - `figures/phase2_dualaxis_{llm,vit}[_channel]_{mutual_knn,cka}.png` (`plot_dualaxis.py`)
 - `figures/phase2_ppl_alignment[_channel]_{mutual_knn,cka}.png` (`plot_ppl_alignment.py`)
 - `results/phase2_capability_line_{mutual_knn,cka}.csv`, `results/phase2_collapse_{mutual_knn,cka}.csv`

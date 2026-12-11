@@ -10,12 +10,12 @@ Pruned ViTs are compared to dense --llm, pruned LLMs to dense --vit (eval set 0,
                          (results/param_counts.csv from param_counts.py; achieved sparsity is over prunable weights)
 
 Outputs (figures/<name>_<metric>.{png,pdf}):
-  phase2_sparsity_{vit,llm}             alignment vs. block-weight sparsity, all configs, sigmoid fit per size
+  phase2_sparsity_combined[_channel]    alignment vs. block-weight sparsity: pruned Qwen3 (top row) and pruned DINOv3
+                                        (bottom row), one panel per method; unstructured / MLP channel pruning
   results/phase2_collapse_<metric>.csv  per (method, size): collapse sparsity s1/2 (sigmoid midpoint), width, floor
   (capability: alignment vs. 1 - bpb / ImageNet accuracy and the dense linear fit are computed for the CSV below,
    but no longer drawn)
   results/phase2_capability_line_<metric>.csv  per pruned config: fitted dense line at its capability and the excess
-  phase2_retention_sparsity_{vit,llm}   alignment retention vs. block-weight sparsity
   phase2_frontier_{vit,llm}             alignment vs. effective size / biggest dense model (log), every pruned size
                                         + its sigmoid fit; dense family (black) as size reference
   results/phase2_frontier_<metric>.csv  per pruned config: frontier alignment at its effective size (log-linear
@@ -149,14 +149,13 @@ def fit_collapse(x, y, top, floor):
     return X50[i], W[i]
 
 
-def sparsity_fig(d, dense, grid, models, family, title, name):
-    """Alignment (fixed) vs. block-weight sparsity, all configs. Per pruned model size: a sigmoid from its dense
-    alignment (sparsity 0) down to its collapse floor (mean random-pruning score at 75-90% block sparsity);
+def collapse_fits(d, dense):
+    """Collapse fits (no figure; the sparsity figures are sparsity_combined). Per pruned model size: a sigmoid from its
+    dense alignment (sparsity 0) down to its collapse floor (mean random-pruning score at 75-90% block sparsity);
     the midpoint s1/2 = collapse sparsity. Returns a table of s1/2 per (method, model) for every method in d
-    (including ones not drawn in this figure; zero / ch-zero excluded)."""
+    (zero / ch-zero excluded)."""
     rnd = d[(d.method == "random") & (d.sparsity >= 0.74)]
     floor = rnd.groupby("model").score_fixed.mean()
-    xs = np.linspace(0, 1, 200)
     rows = []
     for (meth, m), f in d[~d.method.isin(["zero", "ch-zero"])].groupby(["method", "model"]):
         f = f.sort_values("sparsity")
@@ -165,26 +164,7 @@ def sparsity_fig(d, dense, grid, models, family, title, name):
         x50, w = fit_collapse(x, y, dense.loc[m, "score"], floor[m])
         rows.append(dict(method=meth, model=m, x50=x50, w=w, floor=floor[m], top=dense.loc[m, "score"], n=len(f),
                          min_sparsity=f.sparsity.min(), max_sparsity=f.sparsity.max()))
-    fits = pd.DataFrame(rows).set_index(["method", "model"])
-
-    def draw(ax, e, colors):
-        for m in models:
-            f = e[(e.model == m) & ~e.sparsity_c.round(2).isin(LOW_SPARSITIES)].sort_values("sparsity")
-            if f.empty:
-                continue
-            r = fits.loc[(e.method.iloc[0], m)]
-            ax.plot(np.r_[0.0, f.sparsity.values], np.r_[r.top, f.score_fixed.values], color=colors[m], lw=1.3, zorder=2)
-            ax.scatter(np.r_[0.0, f.sparsity.values], np.r_[r.top, f.score_fixed.values], color=colors[m], **DOT)
-    fig, axes, colors = panels(d, grid, models, draw, h=3.0)
-    for ax in axes.flat:
-        ax.set_xlim(-0.02, 1.0)
-    for ax in axes[-1]:
-        ax.set_xlabel("Sparsity")
-    for ax in axes[:, 0]:
-        ax.set_ylabel(f"alignment ({MNAME})")
-    finish(fig, axes, colors, models, family, title)
-    save(fig, name)
-    return fits.reset_index()
+    return pd.DataFrame(rows)
 
 
 def capability_fig(d, dense, grid, models, family, cap_col, title, name, llm):
@@ -233,23 +213,6 @@ def capability_fig(d, dense, grid, models, family, cap_col, title, name, llm):
     line = np.polyval(fit, lin(d.cap.values))
     inr = (d.cap >= dd[cap_col].min()) & (d.cap <= dd[cap_col].max())
     return d.assign(line=line, excess=d.score_fixed - line, in_dense_range=inr, shown=d.index.isin(shown.index))
-
-
-def retention_sparsity(d, grid, models, family, title, name):
-    def draw(ax, e, colors):
-        for m in models:
-            f = e[e.model == m]
-            ax.scatter(f.sparsity, f.align_ret, color=colors[m], **DOT)
-    fig, axes, colors = panels(d, grid, models, draw, h=2.5)
-    for ax in axes.flat:
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, max(1.05, d.align_ret.max() + 0.03))
-    for ax in axes[-1]:
-        ax.set_xlabel("block-weight sparsity")
-    for ax in axes[:, 0]:
-        ax.set_ylabel(f"alignment retention\n({MNAME}, pruned / dense)")
-    finish(fig, axes, colors, models, family, title)
-    save(fig, name)
 
 
 def cap_cut(d, dense, models, cap_col, llm):
@@ -444,12 +407,10 @@ def sparsity_combined(parts, name):
 def family_figs(d, dense, grid, models, family, t, tag, cap_col, llm, partner):
     """One figure per grid row (unstructured, then MLP channel) for each figure type. The returned tables cover all
     methods in d, so they are kept once per family."""
+    sp = collapse_fits(d, dense)
     for row, suf in zip(grid, ROWS):
         tt = t + (" — MLP channel pruning" if suf else " — unstructured pruning")
-        st = SPARSITY_TITLE[tag] + (" (MLP channel pruning)" if suf else "")
-        sp = sparsity_fig(d, dense, [row], models, family, st, f"phase2_sparsity_{tag}{suf}")
         cap = capability_fig(d, dense, [row], models, family, cap_col, tt, f"phase2_capability_{tag}{suf}", llm)
-        retention_sparsity(d, [row], models, family, tt, f"phase2_retention_sparsity_{tag}{suf}")
         prow = [m for m in row if not m.endswith("random")]  # Pareto figures: no random column
         fr = frontier(d, dense, [prow], models, family, tt, f"phase2_frontier_{tag}{suf}", cap_col, llm, sp)
     sp_out.append(sp)
@@ -470,8 +431,11 @@ Ld = prep(L, dl, "bpb", lambda x, x0: x0 / x)
 t = f"Pruned Qwen3 vs. dense DINOv3 ViT-{NICE[args.vit]}"
 family_figs(Ld, dl, GRID_LLM, llms, "Qwen3", t, "llm", "bpb", True, args.vit)
 
-sparsity_combined([(Ld, GRID_LLM[0], llms, "Qwen3", SPARSITY_TITLE["llm"], sp_out[1]),
-                   (Vd, GRID_VIT[0], vits, "DINOv3", SPARSITY_TITLE["vit"], sp_out[0])], "phase2_sparsity_combined")
+for r, suf in enumerate(ROWS):  # unstructured, then MLP channel: pruned Qwen3 on top, pruned DINOv3 below
+    ct = "\n(MLP Channel Pruning)" if suf else ""
+    sparsity_combined([(Ld, GRID_LLM[r], llms, "Qwen3", SPARSITY_TITLE["llm"] + ct, sp_out[1]),
+                       (Vd, GRID_VIT[r], vits, "DINOv3", SPARSITY_TITLE["vit"] + ct, sp_out[0])],
+                      f"phase2_sparsity_combined{suf}")
 
 f = pd.concat(out)
 f.to_csv(f"results/phase2_frontier_{args.metric}.csv", index=False)
