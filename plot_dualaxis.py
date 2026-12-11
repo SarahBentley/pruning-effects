@@ -117,7 +117,8 @@ def figure(fam, channel):
                  f"{'language modelling' if fam == 'llm' else 'ImageNet accuracy'} (orange, right axis)", fontsize=10)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/phase2_dualaxis_{fam}{'_channel' if channel else ''}_{MET}.png"
-    fig.savefig(name, dpi=200, bbox_inches="tight")
+    for ext in ("png", "pdf"):
+        fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("saved", name)
 

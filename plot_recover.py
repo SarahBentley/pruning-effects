@@ -80,5 +80,6 @@ fig.legend(h, l, loc="outside lower center", ncol=2, frameon=False, fontsize=8)
 fig.suptitle("Recovering alignment after pruning: Qwen3-1.7B pruned to Qwen3-0.6B's size, then trained", fontsize=10)
 os.makedirs("figures", exist_ok=True)
 out = f"figures/recover_{args.metric}.png"
-fig.savefig(out, dpi=200, bbox_inches="tight")
+for ext in ("png", "pdf"):
+    fig.savefig(out[:-3] + ext, dpi=200, bbox_inches="tight")
 print("saved", out)

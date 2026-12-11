@@ -76,7 +76,8 @@ def figure(ch):
                  f"(lines run from the dense model through {sx})", fontsize=10)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/phase2_ppl_alignment{'_channel' if ch else ''}_{MET}.png"
-    fig.savefig(name, dpi=200, bbox_inches="tight")
+    for ext in ("png", "pdf"):
+        fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("saved", name)
 
