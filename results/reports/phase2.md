@@ -570,6 +570,10 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
 - **All eight runs** (4 models × 2 learning rates) are trained to 99.9M tokens and evaluated at 0, 1, 5, 10, 20, 30,
   40, 60, 80M and 99.9M: mutual k-NN and CKA with dense ViT-7B at the fixed layers (eval set 0), WikiText-2
   perplexity, HellaSwag zero-shot (full validation set).
+- **Extension to 1B tokens (learning rate 1e-4 only, the better setting for the pruned models):** dense 0.6B and both
+  pruned models were resumed from 99.9M on a longer token stream (`data/fineweb_edu_qwen3_1b.u32`, first two shards;
+  its first 99.9M tokens are identical to the original file, so no data is repeated) and evaluated at 150, 200, 300,
+  400, 500, 700M and 1B. The dense 1.7B was not extended.
 
 ![Recovery: alignment and perplexity vs. training tokens](../../figures/recover_mutual_knn.png)
 
@@ -590,6 +594,35 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
 | Dense Qwen3-1.7B | 0.145 / 9.4 | 0.144 / 9.39 | 0.144 / 9.49 | 0.146 / 9.71 | 0.142 / 9.73 | 66.5% → 65.7% |
 | 1.7B pruned, total-matched (79.8%) | 0.034 / 2.0e+04 | 0.035 / 963 | 0.047 / 62.5 | 0.055 / 40.1 | 0.067 / 33.1 | 27.1% → 34.6% |
 | 1.7B pruned, prunable-matched (68.75%) | 0.045 / 486 | 0.052 / 87.8 | 0.103 / 20.3 | 0.109 / 17.9 | 0.113 / 16.8 | 29.7% → 48.2% |
+
+**Table R3. Learning rate 1e-4, continued to 1B tokens.** Fixed mutual k-NN / WikiText-2 perplexity; HellaSwag at 1B.
+
+| run | 100M | 200M | 400M | 500M | 700M | 1B | HellaSwag 1B |
+|---|---|---|---|---|---|---|---|
+| Dense Qwen3-0.6B (control) | 0.117 / 16.9 | 0.117 / 17.0 | 0.117 / 17.8 | 0.116 / 18.4 | 0.114 / 19.3 | 0.115 / 19.3 | 47.3% |
+| 1.7B pruned, total-matched (79.8%) | 0.103 / 21.4 | 0.110 / 19.4 | 0.117 / 18.9 | 0.111 / 18.9 | 0.118 / 18.5 | 0.117 / 18.8 | 47.6% |
+| 1.7B pruned, prunable-matched (68.75%) | 0.121 / 15.6 | 0.122 / 14.9 | 0.125 / 14.7 | 0.127 / 14.9 | 0.126 / 15.2 | 0.126 / 15.7 | 54.4% |
+
+Reference: original (untrained) dense 0.6B 0.123 / 12.7 / 53.8%; original dense 1.7B 0.145 / 9.4 / 66.5%.
+
+**Findings at 1B tokens (learning rate 1e-4)**
+
+1. **The prunable-matched model reaches, but does not clearly exceed, the original dense 0.6B's alignment.** It climbs
+   from 0.121 (100M) to 0.125–0.127 (400M on) and then levels off: 0.126 at 1B vs. 0.123 for the original 0.6B. The
+   gap (≈ 0.003) is within the bootstrap noise of a cross-model difference. It stays far below the original 1.7B
+   (0.145): ten times more training recovered only ≈ 0.005 of the remaining ≈ 0.024 gap.
+2. **It does beat the dense 0.6B given the same training.** At 1B: alignment 0.126 vs. 0.115, perplexity 15.7 vs. 19.3,
+   HellaSwag 54.4% vs. 47.3%. Its HellaSwag also passes the original 0.6B (53.8%), though its perplexity does not
+   (15.7 vs. 12.7).
+3. **Continued training at this learning rate slowly hurts the dense 0.6B.** From 100M to 1B its alignment stays at
+   0.115–0.117 (below its original 0.123) and its perplexity rises from 16.9 to 19.3, so part of the pruned model's
+   lead over this control is the control getting worse, not the pruned model getting better.
+4. **Total-matched catches up with the trained 0.6B but no further.** It rises from 0.103 to ≈ 0.117 by 400M and is
+   flat (0.111–0.118) after that; at 1B it matches the trained 0.6B on alignment (0.117 vs. 0.115) and HellaSwag (47.6%
+   vs. 47.3%), with perplexity 18.8 vs. 19.3, and stays below the original 0.6B.
+5. **Alignment plateaus well before 1B tokens** for all three runs (no gain after ≈ 400–500M), while the pruned
+   models' HellaSwag keeps rising slightly. Perplexity rises slightly late in training for all three, which suggests
+   the constant 1e-4 learning rate is too high for this long a run without decay.
 
 **Findings (at 100M tokens)**
 
@@ -616,7 +649,7 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
 ## Artifacts
 
 - `results/hellaswag/<model>/<method>.csv` (HellaSwag zero-shot, full validation set), `figures/phase2_hs_alignment[_channel]_{mutual_knn,cka}.{png,pdf}`
-- `results/recover/<run>.csv` (evaluations) and `<run>_loss.csv` (training loss), `figures/recover_{mutual_knn,cka}.png`; checkpoints in `checkpoints/recover/` and features in `features_recover/` (scratch)
+- `results/recover/<run>.csv` (evaluations) and `<run>_loss.csv` (training loss), `figures/recover_{mutual_knn,cka}.{png,pdf}`; checkpoints in `checkpoints/recover/` and features in `features_recover/` (scratch)
 - `results/phase2_cross_{llm,vit}.csv` (columns `score`, `score_fixed`; rows with `method = wanda` / `ch-wanda` are the removed WIT-calibrated Wanda and are not used), `results/phase2_drift.csv`
 - `results/phase2_{set1,set2,coco5k}_{cross_llm,cross_vit,drift}.csv` (Qwen3-14B and ViT-7B only), `results/phase2_{set1,set2,coco5k}_dense.csv`
 - `results/phase2[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)
