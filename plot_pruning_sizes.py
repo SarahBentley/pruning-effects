@@ -32,6 +32,7 @@ from scipy.interpolate import PchipInterpolator
 import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
+from matplotlib.path import Path
 
 from models import MODELS
 
@@ -258,7 +259,8 @@ def smooth(ax, x, y, **kw):
 
 def compress_low(axes, ys, dense_min, k=4.0):
     """Piecewise-linear y-axis: values below t (just under the smallest dense model's alignment) are drawn k times
-    compressed, so collapsed configs stay visible without flattening the frontier. Dashed line at t. Returns (t, k)."""
+    compressed, so collapsed configs stay visible without flattening the frontier. Axis-break marks (//) on the y
+    axis at t. Returns (t, k)."""
     step = 0.01 if dense_min < 0.3 else 0.05
     t = np.floor(dense_min * 0.85 / step) * step
     fwd = lambda y: np.where(y >= t, y, t - (t - y) / k)  # noqa: E731
@@ -273,8 +275,14 @@ def compress_low(axes, ys, dense_min, k=4.0):
         ax.set_ylim(lo - pad * k * 0.5, hi + pad)
         ax.yaxis.set_major_locator(plt.FixedLocator(ticks))
         ax.yaxis.set_minor_locator(plt.NullLocator())
-        ax.axhline(t, color=MUTED, lw=0.8, ls="--", zorder=1)
+        tr = ax.get_yaxis_transform()  # x in axes coords, y in data coords
+        ax.plot([0], [t], transform=tr, marker="s", ms=7, mfc="white", mec="none", clip_on=False, zorder=6)
+        ax.plot([0], [t], transform=tr, marker=BREAK, ms=9, mfc="none", mec=MUTED, mew=1.0, clip_on=False, zorder=7)
     return t, k
+
+
+# axis-break mark: two short parallel slashes
+BREAK = Path([(-1, -1.0), (1, -0.1), (-1, 0.1), (1, 1.0)], [Path.MOVETO, Path.LINETO, Path.MOVETO, Path.LINETO])
 
 
 def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, show_all=False):
@@ -332,7 +340,9 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         yd = np.where(inside, dense_at(np.clip(lg, ldd.min(), ldd.max())), -np.inf)
         env = np.maximum(ye, yd)
         ax.fill_between(np.exp(lg[inside]), yd[inside], env[inside], color=acc, alpha=0.45, lw=0, zorder=1)
-        ax.plot(np.exp(lg), env, color=acc_dark, lw=2.0, ls=(0, (4, 2)), zorder=3)
+        # all-configs version: no line left of the smallest dense model (only collapsed configs live there)
+        ln = lg >= ldd.min() - 1e-9 if show_all else np.ones_like(lg, bool)
+        ax.plot(np.exp(lg[ln]), env[ln], color=acc_dark, lw=2.0, ls=(0, (4, 2)), zorder=3)
         q = x[~x.dense]
         lq = np.log(q.eff.values)
         qin = (lq >= ldd.min()) & (lq <= ldd.max())
@@ -359,15 +369,19 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         ax.xaxis.set_major_formatter(plt.FuncFormatter(
             lambda v, _: f"{v / 1e9:g}B" if v >= 1e9 else f"{v / 1e6:g}M"))
     if show_all:  # compress the collapsed range so the frontier keeps most of the height
-        t, k = compress_low(axes, d[d.method.isin([m for r in grid for m in r])].score_fixed, dd.score.min())
+        compress_low(axes, d[d.method.isin([m for r in grid for m in r])].score_fixed, dd.score.min())
     for ax in axes[-1]:
         ax.set_xlabel("effective size (parameters, log)")
     for ax in axes[:, 0]:
         ax.set_ylabel(f"alignment ({MNAME})")
+    smallest = f"Qwen3-{NICE[models[0]]}" if llm else f"ViT-{NICE[models[0]]}"
+    size_cut = (f"≥ {PARETO_MIN_EFF_LLM / 1e6:g}M" if llm
+                else f"≥ {min_eff / 1e6:.0f}M, half of {smallest}")
+    max_sp = max(s for s in d.sparsity_c.round(2).unique() if s < PARETO_MAX_SPARSITY - 1e-9)
     finish(fig, axes, colors, models, family,
            "Pareto Frontier of Alignment: Dense vs Pruned"
-           + (f"  (all pruned configs, including collapsed ones; alignment below {t:g} on a {k:g}× compressed scale)"
-              if show_all else ""),
+           + ("" if show_all else
+              f"  (pruned configs with sparsity ≤ {max_sp:.0%} and effective size {size_cut})"),
            [Line2D([], [], ls="none", marker="o", ms=6, mfc=MUTED, mec="none", alpha=0.3,
                    label="pruned, off frontier"),
             Line2D([], [], color=INK, lw=1.5, label="dense frontier"),

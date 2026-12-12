@@ -117,7 +117,8 @@ CKA versions follow the mutual k-NN ones.
   because the smaller ViT-L aligns better). Dashed gold: the frontier **expanded** with that method's pruned configs;
   the gold area is the gain from pruning. Solid markers are pruned configs on the expanded frontier, faded ones are
   below it. The main version uses 5–25% sparsity only (Qwen3 cut at 500M parameters; DINOv3 configs below half the
-  smallest dense model left out); the "all configs" version draws every sparsity up to 90%. Frontier membership:
+  smallest dense model left out); the "all configs" version draws every sparsity up to 90%, with the collapsed range below the axis break
+  compressed 4×; its expanded frontier stops at the smallest dense model. Frontier membership:
   `results/pruning_frontier_{mutual_knn,cka}.csv`.
 - **Capability line (no figure):** the dense family's alignment fitted linearly on 1 − WikiText-2 bpb (Qwen3; Huh et
   al. Fig. 3) or on ImageNet k-NN accuracy (DINOv3); each pruned config is compared with the line at its own
