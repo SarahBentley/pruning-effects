@@ -323,7 +323,7 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
                         ha="center", fontsize=7, color=MUTED, zorder=5)
         # expanded frontier: Pareto over dense + this method's pruned configs
         dall = dfull[["eff", "score"]]
-        keep = (~e.sparsity_c.round(2).isin(HIDE_SPARSITIES) if show_all
+        keep = ((~e.sparsity_c.round(2).isin(HIDE_SPARSITIES) & ((e.eff >= min_eff) if llm else True)) if show_all
                 else (e.eff >= min_eff) & (e.sparsity_c < PARETO_MAX_SPARSITY - 1e-9))
         pr = e[keep][["eff", "score_fixed", "model"]].rename(columns={"score_fixed": "score"})
         allp = pd.concat([dall.assign(model=dall.index, dense=True), pr.assign(dense=False)], ignore_index=True)
@@ -353,8 +353,9 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         ax.scatter(rest.eff, rest.score, s=32, color=[colors[m] for m in rest.model], alpha=0.3, edgecolors="none",
                    zorder=2.5)
     fig, axes, colors = panels(d, grid, models, draw, h=3.6 if show_all else 3.1, palette=CAT6)
+    drawn = d[d.method.isin([m for r in grid for m in r]) & ((d.eff >= min_eff) if llm else True)]
     if show_all:
-        lo = d[d.method.isin([m for r in grid for m in r])].eff.min() / 1.3
+        lo = min_eff if llm else drawn.eff.min() / 1.3
     else:
         lo = min_eff if llm else min(dd.eff.min(), d[d.on_pareto_expanded].eff.min()) / 1.3
     hi = tot[big] * 1.4
@@ -369,7 +370,7 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         ax.xaxis.set_major_formatter(plt.FuncFormatter(
             lambda v, _: f"{v / 1e9:g}B" if v >= 1e9 else f"{v / 1e6:g}M"))
     if show_all:  # compress the collapsed range so the frontier keeps most of the height
-        compress_low(axes, d[d.method.isin([m for r in grid for m in r])].score_fixed, dd.score.min())
+        compress_low(axes, drawn.score_fixed, dd.score.min())
     for ax in axes[-1]:
         ax.set_xlabel("effective size (parameters, log)")
     for ax in axes[:, 0]:
