@@ -2,10 +2,8 @@
 
 Does one-shot pruning preserve a model's alignment with the dense model of the other modality?
 
-All pruned results below come from the standardized pruning library (`standardized_pruning.py`, verbatim from `main`,
-wrapped by `prune.py`), rerun in December 2026. The pre-standardization results were removed from this branch; they are in git history
-(`git show 322ba6e:results_legacy/`). Unstructured results agree with them to rounding. The changes are in channel pruning (`ch-magnitude` now scores a channel by its
-outgoing weights only, channel Wanda uses the L2 norm) and in the sparsity grid, which now includes 5–20% for every method.
+All pruned models come from the shared pruning library (`standardized_pruning.py`, verbatim from `main`, wrapped by
+`prune.py`).
 
 ## Setup
 
@@ -107,33 +105,23 @@ Eval set 0. Random-pruning values are the mean over 3 seeds. Source: `results/pr
 | S | magnitude | 0.725 | 0.382 | 0.145 | 0.100 | 0.962 | 0.752 | 0.364 | 0.343 |
 |  | Wanda-IN | 0.819 | 0.500 | 0.149 | 0.045 | 0.988 | 0.851 | 0.387 | 0.109 |
 
-**Figures.** Every pruned model of every size, coloured by size; each pruned Qwen3 vs. dense ViT-7B and each pruned
-DINOv3 vs. dense Qwen3-14B (fixed layers, eval set 0). Each figure type comes in two files: unstructured pruning
-(`..._{llm,vit}_<metric>.png`) and MLP channel pruning (`..._{llm,vit}_channel_<metric>.png`); panels magnitude /
-out-of-sample Wanda (C4 or IN) / random. The CKA versions (`_cka`) follow the mutual k-NN ones below.
-- **Sparsity figures** (first four): alignment vs. block-weight sparsity, every config (collapsed ones included).
-  One line per pruned size, connecting its configs in order of sparsity, starting from the dense model at sparsity 0.
-  The collapse sparsity s½ in Tables C1–C2 is not drawn: it is the midpoint of a sigmoid fitted per size from the
-  dense alignment (sparsity 0) to the collapse floor (mean random-pruning score at ≥ 75% block sparsity).
-  Where s½ falls outside the sampled sparsities, the tables give it as a bound ("<x"). Source:
-  `results/pruning_collapse_{mutual_knn,cka}.csv`.
-- **Capability (no figures):** the dense family's alignment is fitted linearly on 1 − WikiText-2 bpb (Qwen3; the
-  Huh et al. Fig. 3 relation) or on ImageNet k-NN accuracy (DINOv3), and each pruned config is compared with that
-  line at its own capability (finding 10). Configs at sparsity (channel fraction c) 5, 10, 15, 20, 25 and 50%.
-  Per-config distance to the line (all configs, `shown` column): `results/pruning_capability_line_{mutual_knn,cka}.csv`.
-- **Size figures** (Pareto): **Pareto frontiers** of alignment vs. effective size (parameters, log x), where
-  effective size = non-zero parameters used for features (all parameters except `lm_head`, minus pruned weights;
-  `results/param_counts.csv`). Panels: magnitude and out-of-sample Wanda (random left out). Black (solid): the dense
-  family's frontier (labelled; ViT-H+ drops out because ViT-L, smaller, aligns better). Dashed (gold): the frontier **expanded** by adding that method's pruned configs (all sizes, including the 5–20% runs)
-  to the dense models, drawn as the upper envelope of the two smoothed curves (PCHIP in log size); the gold shaded area is
-  the gain from pruning. Solid markers: pruned configs on the expanded frontier; faded: pruned configs below it.
-  Only configs below 50% sparsity (5–25%) are included. Qwen3 axis and configs cut at 500M effective parameters; DINOv3
-  configs below half the smallest dense model omitted. Unstructured pruning only (no Pareto figures for channel
-  pruning; its frontier flags are still in the CSV). **"All configs" version:** the same figure with every pruned
-  config drawn (all sparsities up to 90% and all sizes, including models whose alignment has collapsed), and the
-  expanded frontier taken over all of them.
-  Frontier membership: `on_pareto` (pruned only) and `on_pareto_expanded` (with dense) in
+**Figures.** Every pruned model of every size, coloured by size: each pruned Qwen3 vs. dense ViT-7B and each pruned
+DINOv3 vs. dense Qwen3-14B (fixed layers, eval set 0). Panels: magnitude / out-of-sample Wanda (C4 or IN) / random.
+CKA versions follow the mutual k-NN ones.
+- **Sparsity figures:** alignment vs. block-weight sparsity, every config, one line per size starting from the dense
+  model at sparsity 0. The collapse sparsity s½ (Tables C1–C2) is the midpoint of a sigmoid fitted per size from the
+  dense alignment down to the collapse floor (mean random-pruning score at ≥ 75% block sparsity); "<x" means it falls
+  before the first pruned point x. Source: `results/pruning_collapse_{mutual_knn,cka}.csv`.
+- **Pareto figures:** alignment vs. effective size (non-zero parameters except `lm_head`, log x;
+  `results/param_counts.csv`), unstructured magnitude and Wanda only. Black: the dense frontier (ViT-H+ drops out
+  because the smaller ViT-L aligns better). Dashed gold: the frontier **expanded** with that method's pruned configs;
+  the gold area is the gain from pruning. Solid markers are pruned configs on the expanded frontier, faded ones are
+  below it. The main version uses 5–25% sparsity only (Qwen3 cut at 500M parameters; DINOv3 configs below half the
+  smallest dense model left out); the "all configs" version draws every sparsity up to 90%. Frontier membership:
   `results/pruning_frontier_{mutual_knn,cka}.csv`.
+- **Capability line (no figure):** the dense family's alignment fitted linearly on 1 − WikiText-2 bpb (Qwen3; Huh et
+  al. Fig. 3) or on ImageNet k-NN accuracy (DINOv3); each pruned config is compared with the line at its own
+  capability (finding 10). Source: `results/pruning_capability_line_{mutual_knn,cka}.csv`.
 
 **Figure S. Alignment vs. sparsity: pruned Qwen3 (top, blue) and pruned DINOv3 (bottom, orange).** Unstructured
 pruning, then MLP channel pruning. x = block-weight sparsity (for channel pruning, the fraction of all block weights
@@ -266,9 +254,9 @@ the first pruned point x.
     | channel out-of-sample Wanda | −0.006 to +0.001 | −0.007 to +0.007 |
     | channel random | −0.008 to −0.003 | −0.004 to +0.009 |
 
-    - With the 5–20% configs in the grid, every method that is harmless at 5% reaches the dense frontier: a 5%-pruned
-      model sits just left of its dense parent at nearly the same alignment. So the frontier gap no longer separates
-      methods much; the per-config excess below does.
+    - Every method that is harmless at 5% reaches the dense frontier: a 5%-pruned model sits just left of its dense
+      parent at nearly the same alignment. So the frontier gap separates methods little; the per-config excess below
+      does.
     - Unstructured magnitude / Wanda: the pruned frontier sits on the dense one (Qwen3 within +0.003, i.e. inside
       eval-set noise, sd ≈ 0.005). Pruning buys the same alignment per parameter as choosing a smaller dense model,
       not more. The large DINOv3 positives (+0.010 to +0.011) are all at ViT-H+, which is off the dense frontier itself (ViT-L,
@@ -278,19 +266,19 @@ the first pruned point x.
       magnitude DINOv3, down to −0.024).
     - Per config, against the dense line interpolated log-linearly at the same effective size
       (`results/pruning_frontier_mutual_knn.csv`, `excess`):
-    - Qwen3-14B, unstructured, at 76% and 53% of full size (25% / 50% sparsity): magnitude −0.001 / −0.002,
-      Wanda-C4 +0.000 / −0.006. Within eval-set noise (sd ≈ 0.005): the pruned 14B aligns
-      like a dense model of its size (8B is at 54%), not better.
-    - At 29% of full size (75% sparsity; dense 4B is also at 29%), the pruned 14B falls far below dense 4B (0.154):
-      Wanda-C4 0.079 (−0.075), magnitude 0.035 (−0.119). Below half size, a smaller dense
-      model is better aligned than a heavily pruned large one.
-    - Channel pruning is below the dense line at every size (channel Wanda-C4 at 62% of full size: −0.012).
-    - ViT-7B: at 75% / 50% of full size, magnitude and Wanda-IN are +0.002 to +0.005 above the line. This
-      is partly an artefact: the line between ViT-H+ (13%) and ViT-7B dips because ViT-H+ aligns below ViT-L. At 25%,
-      down to −0.015 (magnitude); at 10% (90% sparsity), −0.08 to −0.09.
-    - Over all non-collapsed pruned configs inside the dense size range, the same holds: Qwen3 28/91 above the line,
-      only one by > 0.005 (max +0.005, Qwen3-4B magnitude 20%); DINOv3 50/142, two by > 0.005 (max +0.005, ViT-7B
-      magnitude 50%).
+      - Qwen3-14B, unstructured, at 76% and 53% of full size (25% / 50% sparsity): magnitude −0.001 / −0.002,
+        Wanda-C4 +0.000 / −0.006. Within eval-set noise (sd ≈ 0.005): the pruned 14B aligns like a dense model of
+        its size (8B is at 54%), not better.
+      - At 29% of full size (75% sparsity; dense 4B is also at 29%), the pruned 14B falls far below dense 4B (0.154):
+        Wanda-C4 0.079 (−0.075), magnitude 0.035 (−0.119). Below half size, a smaller dense model is better aligned
+        than a heavily pruned large one.
+      - Channel pruning is below the dense line at every size (channel Wanda-C4 at 62% of full size: −0.012).
+      - ViT-7B: at 75% / 50% of full size, magnitude and Wanda-IN are +0.002 to +0.005 above the line. This is partly
+        an artefact: the line between ViT-H+ (13%) and ViT-7B dips because ViT-H+ aligns below ViT-L. At 25%, down
+        to −0.015 (magnitude); at 10% (90% sparsity), −0.08 to −0.09.
+      - Over all non-collapsed pruned configs inside the dense size range: Qwen3 28/91 above the line, only one by
+        > 0.005 (max +0.005, Qwen3-4B magnitude 20%); DINOv3 50/142, two by > 0.005 (max +0.005, ViT-7B magnitude
+        50%).
     - **CKA differs:** Qwen3 48/91 above the CKA frontier (21 by > 0.005, max +0.023: Qwen3-8B magnitude 25%);
       DINOv3 90/142 (23 by > 0.005, max +0.019: ViT-L magnitude 50%). Under CKA, pruning at moderate sparsity keeps
       more alignment than shrinking the dense model does. These excesses are single-eval-set values (only Qwen3-14B and
@@ -303,12 +291,11 @@ the first pruned point x.
     - Bigger models collapse later. For Qwen3, s½ never decreases with size for magnitude and Wanda
       (e.g. Wanda-C4 0.56 → 0.73, magnitude 0.41 → 0.65). DINOv3 follows this for Wanda-IN (0.64 → 0.83),
       but ViT-B is fragile under magnitude (0.42) and under every channel method (0.06–0.24).
-    - Random unstructured pruning collapses early: s½ = 0.09–0.15 for Qwen3 and 0.07–0.25 for DINOv3 (now resolved
-      by the 5–20% points), again later for bigger models. Random *channel* pruning lasts longer for Qwen3 (s½ 0.17–0.32):
+    - Random unstructured pruning collapses early: s½ = 0.09–0.15 for Qwen3 and 0.07–0.25 for DINOv3, again later for bigger models. Random *channel* pruning lasts longer for Qwen3 (s½ 0.17–0.32):
       removing whole MLP channels at random hurts less than removing random weights everywhere.
     - Channel pruning collapses at 55–70% of the unstructured block sparsity (Qwen3-14B channel Wanda-C4 0.51
       vs. Wanda-C4 0.73; ViT-7B channel Wanda-IN 0.48 vs. Wanda-IN 0.83).
-    - Channel magnitude (outgoing-weight norm) is now the worst channel method: Qwen3 collapses before the first pruned point
+    - Channel magnitude (outgoing-weight norm) is the worst channel method: Qwen3 collapses before the first pruned point
       (c = 0.05, block ≈ 0.03–0.04) for 0.6B, 1.7B and 8B and at 0.05 for 4B; only Qwen3-14B lasts (0.29). For DINOv3 it collapses at
       0.06–0.32, at or below channel random everywhere.
 
@@ -322,8 +309,8 @@ the dense model. Random / channel random: mean over 3 seeds (perplexity: median)
 
 ![Qwen3, unstructured: alignment and perplexity vs. sparsity](../../figures/pruning_dualaxis_llm_mutual_knn.png)
 ![Qwen3, channel: alignment and perplexity vs. channel fraction](../../figures/pruning_dualaxis_llm_channel_mutual_knn.png)
-![DINOv3, unstructured: alignment and ImageNet vs. sparsity](../../figures/pruning_dualaxis_vit_mutual_knn.png)
-![DINOv3, channel: alignment and ImageNet vs. channel fraction](../../figures/pruning_dualaxis_vit_channel_mutual_knn.png)
+![DINOv3, unstructured: alignment and ImageNet error vs. sparsity](../../figures/pruning_dualaxis_vit_mutual_knn.png)
+![DINOv3, channel: alignment and ImageNet error vs. channel fraction](../../figures/pruning_dualaxis_vit_channel_mutual_knn.png)
 
 - **DINOv3: alignment and ImageNet accuracy collapse together**, at nearly the same sparsity, for every size and
   method; the two curves almost overlap.
@@ -333,7 +320,7 @@ the dense model. Random / channel random: mean over 3 seeds (perplexity: median)
   alignment steadily from c = 0.05 while perplexity barely moves until c = 0.75.
 - **Random pruning:** both collapse at 10–20% sparsity, alignment slightly earlier.
 - Caveat: perplexity has no natural "collapsed" level, so where the orange Qwen3 curve appears to fall depends on its
-  log axis (it spans 10 to 10¹⁰ because of collapsed configs). ImageNet accuracy (0–100%) does not have this issue.
+  log axis (it spans 10 to 10¹⁰ because of collapsed configs). ImageNet error (0–1) does not have this issue.
 
 CKA versions:
 
@@ -377,8 +364,8 @@ full validation set (10,042 items), with lm-evaluation-harness; we report `acc_n
 Qwen3 config was evaluated (`eval_lm.py`, `results/hellaswag/<model>/<method>.csv`; random: 3 seeds). Same layout as
 above: x = HellaSwag error (1 − accuracy; higher = worse, chance 0.75), y = alignment with dense ViT-7B at the fixed layers, eval set 0. `plot_hs_alignment.py`.
 
-![Qwen3, unstructured: alignment vs. HellaSwag](../../figures/pruning_hs_alignment_mutual_knn.png)
-![Qwen3, MLP channel: alignment vs. HellaSwag](../../figures/pruning_hs_alignment_channel_mutual_knn.png)
+![Qwen3, unstructured: alignment vs. HellaSwag error](../../figures/pruning_hs_alignment_mutual_knn.png)
+![Qwen3, MLP channel: alignment vs. HellaSwag error](../../figures/pruning_hs_alignment_channel_mutual_knn.png)
 
 **Table H1. HellaSwag accuracy (acc_norm, %)** at selected sparsities (unstructured) and channel fractions (channel).
 All-zero models score 25.9–26.3%.
@@ -415,8 +402,8 @@ dense Qwen3-14B at the fixed layers, eval set 0. One panel per model size, colou
 the dense model (star) through 5% → 90% sparsity (channel fraction c for channel pruning). Random: mean over 3 seeds.
 `plot_acc_alignment.py`.
 
-![DINOv3, unstructured: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_mutual_knn.png)
-![DINOv3, MLP channel: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_channel_mutual_knn.png)
+![DINOv3, unstructured: alignment vs. ImageNet error](../../figures/pruning_acc_alignment_mutual_knn.png)
+![DINOv3, MLP channel: alignment vs. ImageNet error](../../figures/pruning_acc_alignment_channel_mutual_knn.png)
 
 - **For vision models, alignment follows accuracy closely, whatever the method.** Over all 390 pruned DINOv3 configs
   (6 sizes, unstructured and channel), alignment and ImageNet accuracy correlate at r = 0.98, and in most panels the
@@ -464,7 +451,7 @@ down columns). Scores: magnitude = L2 norm of the channel's outgoing (`down_proj
 Block-weight sparsity = c × MLP share (Qwen3-14B 0.81, ViT-7B 0.60), so c = 0.5 is 0.40 / 0.30 block-weight sparsity.
 `ch-zero` removes every MLP (c = 1). Details: `methods/pruning.md`.
 
-**Table 9. Qwen3-14B vs. dense ViT-7B.** Each cell: fixed mutual k-NN / WikiText ppl. Unstructured Wanda-C4 at 50%
+**Table 6. Qwen3-14B vs. dense ViT-7B.** Each cell: fixed mutual k-NN / WikiText ppl. Unstructured Wanda-C4 at 50%
 (block 0.50): 0.154 / 7.59. Dense: 0.161 / 6.38.
 
 | c (block) | ch-magnitude | ch-Wanda-C4 | ch-random |
@@ -475,7 +462,7 @@ Block-weight sparsity = c × MLP share (Qwen3-14B 0.81, ViT-7B 0.60), so c = 0.5
 | 0.90 (0.73) | 0.024 / 6.4e6 | 0.026 / 4175 | 0.029 / 2.3e6 |
 | 1 (0.81): ch-zero, all MLPs removed | 0.030 / 9.0e7 (any score) | | |
 
-**Table 10. ViT-7B vs. dense Qwen3-14B.** Each cell: fixed mutual k-NN / ImageNet k-NN. Dense: 0.161 / 82.5%.
+**Table 7. ViT-7B vs. dense Qwen3-14B.** Each cell: fixed mutual k-NN / ImageNet k-NN. Dense: 0.161 / 82.5%.
 
 | c (block) | ch-magnitude | ch-Wanda-IN | ch-random |
 |---|---|---|---|
@@ -487,7 +474,7 @@ Block-weight sparsity = c × MLP share (Qwen3-14B 0.81, ViT-7B 0.60), so c = 0.5
 
 ch-random: mean of 3 seeds (ImageNet seed range at c = 0.75: 63.2–69.0%).
 
-**Table 9b. Δ fixed mutual k-NN for channel pruning** (mean of eval sets 0–2 ± bootstrap SE; random seed 0). Qwen3-14B | ViT-7B.
+**Table 8. Δ fixed mutual k-NN for channel pruning** (mean of eval sets 0–2 ± bootstrap SE; random seed 0). Qwen3-14B | ViT-7B.
 
 | c | ch-magnitude | ch-Wanda-C4 / -IN | ch-random |
 |---|---|---|---|
@@ -507,8 +494,7 @@ ch-random: mean of 3 seeds (ImageNet seed range at c = 0.75: 63.2–69.0%).
 3. **Channel magnitude decouples alignment from perplexity even more than unstructured magnitude, but only briefly.**
    Qwen3-14B ch-magnitude keeps 0.158 at c = 0.05 (bpb 1.22) and 0.150 at c = 0.15 (bpb 1.85), above the dense
    Qwen3-0.6B (0.123 at bpb 0.845) with 1.4–2.2× its bpb. At c = 0.25 it is at 0.131 with ppl 1400, below ch-Wanda-C4
-   (0.155 at ppl 8.09), and at c = 0.5 it has collapsed (0.050, ppl 2.2e4). Scoring by outgoing weights only is much
-   worse than the pre-standardization score (all of the channel's weights: 0.150 / ppl 112 at c = 0.25, 0.104 at 0.5).
+   (0.155 at ppl 8.09), and at c = 0.5 it has collapsed (0.050, ppl 2.2e4).
 4. **For ViT-7B, random channel selection is as good as any score.** ch-random matches or beats ch-Wanda-IN in alignment
    at every c ≥ 0.25 (0.148 vs. 0.134 at c = 0.5) and in accuracy at every c except 0.75 (65.4% vs. 68.8%). ch-magnitude
    is clearly worst (0.068 / 50.5% at c = 0.5), and its CKA collapses earliest (0.134 at c = 0.5 vs. 0.501 for
@@ -522,7 +508,7 @@ Same comparisons on the COCO Karpathy 5k test split (5,000 pairs; Balestriero & 
 and every pruned config of Qwen3-14B and ViT-7B. Layers are fixed to the dense best layers chosen on WIT. One eval
 set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual k-NN 0.104 (fixed = max), CKA 0.431 fixed / 0.483 max.
 
-**Table 11. COCO-5k, fixed mutual k-NN** (Δ vs. dense 0.104 in parentheses). Random: mean of 3 seeds.
+**Table 9. COCO-5k, fixed mutual k-NN** (Δ vs. dense 0.104 in parentheses). Random: mean of 3 seeds.
 
 | pruned | sparsity | magnitude | Wanda-C4 / -IN | random |
 |---|---|---|---|---|
@@ -557,24 +543,22 @@ set, so no ±. Chance is k/N = 0.002. Dense Qwen3-14B × ViT-7B on COCO: mutual 
 Prune Qwen3-1.7B (Wanda-C4) down to Qwen3-0.6B's size, keep the sparsity mask fixed, continue pretraining it with
 next-token prediction, and compare with the dense 0.6B trained on exactly the same tokens.
 
-**Setup** (`recover.py`, `prepare_fineweb.py`, `slurm/recover.sbatch`, `plot_recover.py`).
+**Setup** (`recover.py`, `prepare_fineweb.py`, `plot_recover.py`; all runs are launched by `slurm/recover.sh`).
 - **Two ways of matching 0.6B's size.** Qwen3-1.7B's embedding table (311M, never pruned) is twice the 0.6B's (156M).
   - *Total-matched* (79.8% sparsity): same total parameters (596M). The pruned 1.7B is then left with 285M
     attention + MLP weights, vs. the 0.6B's 440M.
   - *Prunable-matched* (68.75%): same attention + MLP weights (440M); 751M in total.
-- **Data:** FineWeb-Edu (`sample-10BT`, first shard), tokenized with the Qwen3 tokenizer (shared by both sizes); every
-  run reads the same 99.9M tokens in the same order.
+- **Data:** FineWeb-Edu (`sample-10BT`), tokenized with the Qwen3 tokenizer (shared by both sizes); every run reads
+  the same tokens in the same order.
 - **Training:** AdamW, short warmup then constant learning rate, 32 × 2048 = 65k tokens per step, fp32 weights with
   bf16 compute. Masked weights and their gradients are re-zeroed every step. Two learning rates: 1e-4 and 1e-5.
-  Runs were trained in stretches (time limits) and resumed from checkpoints with a fresh optimizer state.
+  Long runs were trained in stretches (time limits) and resumed with a fresh optimizer state.
 - **Controls:** dense Qwen3-0.6B and dense Qwen3-1.7B, trained on the same tokens with the same settings.
-- **All eight runs** (4 models × 2 learning rates) are trained to 99.9M tokens and evaluated at 0, 1, 5, 10, 20, 30,
-  40, 60, 80M and 99.9M: mutual k-NN and CKA with dense ViT-7B at the fixed layers (eval set 0), WikiText-2
-  perplexity, HellaSwag zero-shot (full validation set).
-- **Extension to 1B tokens (learning rate 1e-4 only, the better setting for the pruned models):** dense 0.6B and both
-  pruned models were resumed from 99.9M on a longer token stream (`data/fineweb_edu_qwen3_1b.u32`, first two shards;
-  its first 99.9M tokens are identical to the original file, so no data is repeated) and evaluated at 150, 200, 300,
-  400, 500, 700M and 1B. The dense 1.7B was not extended.
+- **Evaluation:** mutual k-NN and CKA with dense ViT-7B at the fixed layers (eval set 0), WikiText-2 perplexity,
+  HellaSwag zero-shot (full validation set).
+- **Length:** all eight runs (4 models × 2 learning rates) go to 100M tokens (evaluated at 0, 1, 5, 10, 20, 30, 40,
+  60, 80, 100M). At learning rate 1e-4, the better setting for the pruned models, dense 0.6B and both pruned models
+  then continue to 1B tokens (evaluated at 150, 200, 300, 400, 500, 700M and 1B) without repeating data.
 
 ![Recovery: alignment and perplexity vs. training tokens](../../figures/recover_mutual_knn.png)
 
@@ -595,6 +579,28 @@ next-token prediction, and compare with the dense 0.6B trained on exactly the sa
 | Dense Qwen3-1.7B | 0.145 / 9.4 | 0.144 / 9.39 | 0.144 / 9.49 | 0.146 / 9.71 | 0.142 / 9.73 | 66.5% → 65.7% |
 | 1.7B pruned, total-matched (79.8%) | 0.034 / 2.0e+04 | 0.035 / 963 | 0.047 / 62.5 | 0.055 / 40.1 | 0.067 / 33.1 | 27.1% → 34.6% |
 | 1.7B pruned, prunable-matched (68.75%) | 0.045 / 486 | 0.052 / 87.8 | 0.103 / 20.3 | 0.109 / 17.9 | 0.113 / 16.8 | 29.7% → 48.2% |
+
+**Findings at 100M tokens**
+
+1. **No pruned model clearly beats the dense 0.6B.** The best run, prunable-matched at learning rate 1e-4, ends at
+   0.121, vs. 0.117 for the 0.6B trained the same way and 0.123 for the original 0.6B. Both differences (≈ 0.004)
+   are within the bootstrap noise of a cross-model difference. At 1e-5 it ends at 0.113, below the 0.6B control
+   (0.125). So at 100M the pruned 1.7B at best matches the dense 0.6B; the 1B runs below test whether more training
+   changes that.
+2. **At learning rate 1e-4, the prunable-matched model matches or beats the same-trained 0.6B on every measure**:
+   alignment 0.121 vs. 0.117, perplexity 15.6 vs. 16.9, HellaSwag 50.8% vs. 48.1%. But this training also hurts the
+   dense 0.6B (perplexity 12.7 → 16.9, HellaSwag 53.8% → 48.1%), and the pruned model does not reach the *original*
+   0.6B on perplexity or HellaSwag.
+3. **Prunable-matched recovers far better than total-matched.** It starts less damaged (perplexity 487 vs. 2.0e4)
+   and reaches in 1M tokens (0.102 at 1e-4) what total-matched reaches only after 60M; total-matched ends at 0.103
+   (1e-4) and 0.067 (1e-5). Matching total parameters leaves the pruned 1.7B 35% fewer attention + MLP weights than
+   the 0.6B, which is the likely reason.
+4. **Alignment recovers fast, then slowly.** Most of the gain comes in the first 1–5M tokens; from 10M to 100M the
+   prunable-matched runs gain only ≈ 0.01, while perplexity keeps improving. The exception is total-matched at 1e-5,
+   which recovers slowly throughout and was still rising at the end of the data (0.062 → 0.067 from 80M to 100M).
+5. **Learning rate.** At 1e-4 the dense controls lose some alignment (0.6B: 0.123 → 0.117; 1.7B: 0.145 → 0.137) and
+   perplexity; at 1e-5 they stay put (0.125 and 0.142, perplexity 13.3 and 9.7). The pruned models recover faster at
+   1e-4.
 
 **Table R3. Learning rate 1e-4, continued to 1B tokens.** Fixed mutual k-NN / WikiText-2 perplexity; HellaSwag at 1B.
 
@@ -625,40 +631,25 @@ Reference: original (untrained) dense 0.6B 0.123 / 12.7 / 53.8%; original dense 
    models' HellaSwag keeps rising slightly. Perplexity rises slightly late in training for all three, which suggests
    the constant 1e-4 learning rate is too high for this long a run without decay.
 
-**Findings (at 100M tokens)**
-
-1. **No pruned model clearly beats the dense 0.6B.** The best run, prunable-matched at learning rate 1e-4, ends at
-   0.121, vs. 0.117 for the 0.6B trained the same way and 0.123 for the original 0.6B. Both differences (≈ 0.004)
-   are within the bootstrap noise of a cross-model difference. At 1e-5 it ends at 0.113, below the 0.6B control
-   (0.125). So the hypothesis (the pruned 1.7B recovers *higher* alignment than the dense 0.6B) is not supported;
-   at best the pruned model matches it.
-2. **At learning rate 1e-4, the prunable-matched model matches or beats the same-trained 0.6B on every measure**:
-   alignment 0.121 vs. 0.117, perplexity 15.6 vs. 16.9, HellaSwag 50.8% vs. 48.1%. But this training also hurts the
-   dense 0.6B (perplexity 12.7 → 16.9, HellaSwag 53.8% → 48.1%), and the pruned model does not reach the *original*
-   0.6B on perplexity or HellaSwag.
-3. **Prunable-matched recovers far better than total-matched.** It starts less damaged (perplexity 487 vs. 2.0e4)
-   and reaches in 1M tokens (0.102 at 1e-4) what total-matched reaches only after 60M; total-matched ends at 0.103
-   (1e-4) and 0.067 (1e-5). Matching total parameters leaves the pruned 1.7B 35% fewer attention + MLP weights than
-   the 0.6B, which is the likely reason.
-4. **Alignment recovers fast, then slowly.** Most of the gain comes in the first 1–5M tokens; from 10M to 100M the
-   prunable-matched runs gain only ≈ 0.01, while perplexity keeps improving. The exception is total-matched at 1e-5,
-   which recovers slowly throughout and was still rising at the end of the data (0.062 → 0.067 from 80M to 100M).
-5. **Learning rate.** At 1e-4 the dense controls lose some alignment (0.6B: 0.123 → 0.117; 1.7B: 0.145 → 0.137) and
-   perplexity; at 1e-5 they stay put (0.125 and 0.142, perplexity 13.3 and 9.7). The pruned models recover faster at
-   1e-4.
-
 ## Artifacts
 
-- `results/hellaswag/<model>/<method>.csv` (HellaSwag zero-shot, full validation set), `figures/pruning_hs_alignment[_channel]_{mutual_knn,cka}.{png,pdf}`
-- `results/recover/<run>.csv` (evaluations) and `<run>_loss.csv` (training loss), `figures/recover_{mutual_knn,cka}.{png,pdf}`; checkpoints in `checkpoints/recover/` and features in `features_recover/` (scratch)
-- `results/pruning_cross_{llm,vit}.csv` (columns `score`, `score_fixed`; rows with `method = wanda` / `ch-wanda` are the removed WIT-calibrated Wanda and are not used), `results/pruning_drift.csv`
-- `results/pruning_{set1,set2,coco5k}_{cross_llm,cross_vit,drift}.csv` (Qwen3-14B and ViT-7B only), `results/pruning_{set1,set2,coco5k}_dense.csv`
-- `results/pruning[_{set1,set2,coco5k}]_zero_{llm,vit}.csv` (embeddings-only baseline)
-- `results/pruning_cross_llm_k{5,20}.csv`
-- `results/imagenet/<model>/<method>.csv`
-- `figures/pruning_frontier_{llm,vit}[_all]_{mutual_knn,cka}.png`, `figures/pruning_sparsity_combined[_channel]_{mutual_knn,cka}.png` (`plot_pruning_sizes.py`; frontier = Pareto figures)
-- `figures/pruning_dualaxis_{llm,vit}[_channel]_{mutual_knn,cka}.png` (`plot_dualaxis.py`)
-- `figures/pruning_ppl_alignment[_channel]_{mutual_knn,cka}.png` (`plot_ppl_alignment.py`)
-- `results/pruning_capability_line_{mutual_knn,cka}.csv`, `results/pruning_collapse_{mutual_knn,cka}.csv`
-- `results/pruning_frontier_{mutual_knn,cka}.csv`, `results/param_counts.csv` (`param_counts.py`)
-- Jobs: `slurm/manage.py` (extraction, ImageNet, alignment), `slurm/pruning_extras.sbatch` (dense pairs on sets 1/2/coco5k, embeddings-only, k = 5/20)
+**Results**
+- `results/pruning_cross_{llm,vit}.csv`: cross-modal alignment, eval set 0 (columns `score` = max, `score_fixed`).
+  Rows with method `wanda` / `ch-wanda` are WIT-calibrated Wanda, not used in this report.
+- `results/pruning_drift.csv`: within-model alignment (Table 5)
+- `results/pruning_{set1,set2,coco5k}_{cross_llm,cross_vit,drift,dense}.csv`: other eval sets (Qwen3-14B and ViT-7B)
+- `results/pruning[_{set1,set2,coco5k}]_zero_{llm,vit}.csv`: embeddings-only baseline
+- `results/pruning_cross_llm_k{5,20}.csv`: k = 5 / 20 check (finding 2)
+- `results/bootstrap/`: paired bootstrap for the Δ ± values
+- `results/imagenet/<model>/<method>.csv`, `results/hellaswag/<model>/<method>.csv`: competence
+- `results/pruning_{collapse,capability_line,frontier}_{mutual_knn,cka}.csv`, `results/param_counts.csv`: derived tables
+- `results/recover/<run>.csv` (evaluations) and `<run>_loss.csv` (training loss)
+
+**Figures** (`figures/`, made by `reproduce.sh figures`)
+- `pruning_sparsity_combined*`, `pruning_frontier_*` (`plot_pruning_sizes.py`)
+- `pruning_dualaxis_*` (`plot_dualaxis.py`), `pruning_ppl_alignment_*` (`plot_ppl_alignment.py`),
+  `pruning_hs_alignment_*` (`plot_hs_alignment.py`), `pruning_acc_alignment_*` (`plot_acc_alignment.py`)
+- `recover_*` (`plot_recover.py`)
+
+**Jobs:** `slurm/manage.py` (pruning, extraction, ImageNet, alignment), `slurm/pruning_extras.sbatch` (other eval
+sets, embeddings-only, k = 5 / 20), `slurm/bootstrap.sbatch`, `slurm/recover.sh`.

@@ -17,7 +17,6 @@ Replication of Huh et al. (2024), Fig. 3: cross-modal alignment vs. language-mod
 - **Uncertainty.**
   - ± is the standard deviation over 3 disjoint 1,024-pair WIT eval sets (n = 3).
   - Robustness checks: k ∈ {5, 20}.
-  - Huh et al. report neither.
 
 ## Results
 
@@ -67,7 +66,6 @@ reference. Source: `plot_prh_vit7b.py`.
 7. **The trend holds at other k.** For Qwen3-14B × ViT-7B, mutual k-NN is 0.138 / 0.161 / 0.183 at k = 5 / 10 / 20. Ordered by LLM size, scores rise strictly for 6/6 ViTs at k = 10 and for 5/6 at k = 5 and k = 20.
 8. **Within-family alignment is 3–5× higher than cross-modal alignment** (next section): mutual k-NN 0.44–0.78
    within a family vs. ≤ 0.161 across modalities.
-
 ## Within-family alignment
 
 Each dense model vs. every other size of the same family. Eval set 0, max over layer pairs, symmetric.
@@ -170,7 +168,6 @@ Mutual k-NN on COCO-5k, max over layer pairs (fixed, at the WIT-chosen layers, i
 - `results/prh_{cross,llm,vit}.csv`: dense alignment on eval set 0 (cross-modal, within Qwen3, within DINOv3)
 - `results/pruning_{set1,set2,coco5k}_dense.csv`: dense cross-modal pairs on eval sets 1, 2 and COCO-5k
 - `results/pruning_coco5k_zero_llm.csv`: embeddings-only Qwen3 on COCO-5k
-- `results/pruning_cross_llm_k{5,20}.csv`: Qwen3-14B × ViT-7B at k = 5 and 20 (finding 7). The k = 5 / 20 scores
-  for the other pairs (the "6/6 and 5/6 ViTs" count) were not kept.
+- `results/prh_cross_k{5,20}.csv`: dense cross-modal pairs at k = 5 and 20 (finding 7)
 - `results/imagenet/*/none.csv`: dense ImageNet k-NN accuracy
 - `figures/prh_{mutual_knn,cka}.{png,pdf}` (`plot_prh.py`), `figures/prh_vs_vit7b.{png,pdf}` (`plot_prh_vit7b.py`)
