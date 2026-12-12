@@ -8,7 +8,7 @@ performance plots: WikiText-2 perplexity (Qwen3; log scale) or ImageNet error, 1
 x = target sparsity (unstructured) or channel fraction c (MLP channel pruning). Random / channel random: mean over 3
 seeds for alignment and accuracy, median for perplexity.
 
-Outputs: figures/phase2_dualaxis_{llm,vit}[_channel]_<metric>.png
+Outputs: figures/pruning_dualaxis_{llm,vit}[_channel]_<metric>.png
 """
 import argparse
 import glob
@@ -35,7 +35,7 @@ LABEL = {"magnitude": "magnitude", "wanda-c4": "Wanda-C4", "wanda-in": "Wanda-IN
 plt.rcParams.update({"font.size": 8.5, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False})
 
-p1 = pd.read_csv("results/phase1_cross.csv")
+p1 = pd.read_csv("results/prh_cross.csv")
 p1 = p1[p1.metric == MET]
 acc = pd.concat([pd.read_csv(f) for f in glob.glob("results/imagenet/*/*.csv")])
 acc = acc.groupby(["model", "method", "sparsity", "seed"], as_index=False).imagenet_knn_top1.last()
@@ -44,14 +44,14 @@ acc = acc.groupby(["model", "method", "sparsity", "seed"], as_index=False).image
 def family(fam):
     if fam == "llm":
         models = [m for m in NICE if m.startswith("qwen3")]
-        d = pd.read_csv("results/phase2_cross_llm.csv")
+        d = pd.read_csv("results/pruning_cross_llm.csv")
         d = d[(d.metric == MET) & (d.model_y == "dinov3-vit7b16")]
         g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean"), perf=("wikitext_ppl_x", "median"))
         dense = p1[p1.model_y == "dinov3-vit7b16"].set_index("model_x")
         dense = pd.DataFrame({"align": dense.score, "perf": dense.wikitext_ppl_x})
         return models, g, dense, "WikiText-2 perplexity (log)", "the dense vision model (DINOv3-7B)"
     models = [m for m in NICE if m.startswith("dinov3")]
-    d = pd.read_csv("results/phase2_cross_vit.csv")
+    d = pd.read_csv("results/pruning_cross_vit.csv")
     d = d[(d.metric == MET) & (d.model_y == "qwen3-14b")]
     a = 1 - acc.groupby(["model", "method", "sparsity"]).imagenet_knn_top1.mean()  # error rate
     a.index = a.index.set_names(["model_x", "method_x", "sparsity_x"])
@@ -116,7 +116,7 @@ def figure(fam, channel):
     fig.suptitle(f"Pruned {fam_name}, {kind}: alignment with {partner} (blue, left axis) vs. "
                  f"{'perplexity' if fam == 'llm' else 'ImageNet error'} (orange, right axis; up = worse)", fontsize=10)
     os.makedirs(args.out, exist_ok=True)
-    name = f"{args.out}/phase2_dualaxis_{fam}{'_channel' if channel else ''}_{MET}.png"
+    name = f"{args.out}/pruning_dualaxis_{fam}{'_channel' if channel else ''}_{MET}.png"
     for ext in ("png", "pdf"):
         fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
     plt.close(fig)

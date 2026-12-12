@@ -1,2 +1,0 @@
-model,method,sparsity,seed,achieved_sparsity,imagenet_knn_top1,k,temperature,n_bank,n_query
-dinov3-vitl16,none,0.0,0,0.0,0.8172,20,0.07,52296,10000

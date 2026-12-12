@@ -17,7 +17,7 @@ checkpointing. LR: linear warmup over --warmup tokens, then constant (so a run c
 Evaluation at each --eval-at token count (0 = before training), on a bf16 copy of the model (the precision of the
 rest of the pipeline):
   - layerwise features on WIT eval set 0 (as extract.py) -> mutual k-NN (k = 10) and CKA with dense DINOv3 ViT-7B:
-    max over layer pairs, and fixed at the dense pair's best layers (results/phase1_cross.csv, the base model's row);
+    max over layer pairs, and fixed at the dense pair's best layers (results/prh_cross.csv, the base model's row);
   - WikiText-2 perplexity / bpb (evals.wikitext2);
   - HellaSwag zero-shot acc_norm, full validation set (lm_eval, as eval_lm.py).
 Rows go to results/recover/<run>.csv, features to features_recover/<run>/tok<N>.pt, the training loss to
@@ -99,7 +99,7 @@ print(f"{run}: achieved sparsity {achieved:.4f}, effective params {eff / 1e6:.1f
 
 # --- evaluation --------------------------------------------------------------------------------------------
 partner = prepare(torch.load(f"features/{args.partner}/none_s0.00_seed0.pt", weights_only=False)["feats"].to(device))
-p1 = pd.read_csv("results/phase1_cross.csv")
+p1 = pd.read_csv("results/prh_cross.csv")
 texts = [r["text"][0] for r in calib.eval_set(0)]
 
 

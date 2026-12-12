@@ -220,7 +220,7 @@ def main():
         else:
             continue
         if u["kind"] == "align":
-            cmd = ["slurm/phase2_align.sbatch", featdir(u["es"])]
+            cmd = ["slurm/pruning_align.sbatch", featdir(u["es"])]
         else:
             script = {"ext": "slurm/prune_model.sbatch", "imnet": "slurm/imagenet_model.sbatch",
                       "lm": "slurm/lm_model.sbatch"}[u["kind"]]

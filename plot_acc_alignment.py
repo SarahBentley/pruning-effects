@@ -9,7 +9,7 @@ Each method's configs are joined in order of sparsity (5 -> 90%), starting from 
 Random: mean over 3 seeds of alignment and of accuracy.
 Two figures: unstructured pruning, and MLP channel pruning (order = channel fraction c).
 
-Output: figures/phase2_acc_alignment[_channel]_<metric>.{png,pdf}
+Output: figures/pruning_acc_alignment[_channel]_<metric>.{png,pdf}
 """
 import argparse
 import glob
@@ -37,10 +37,10 @@ acc = pd.concat([pd.read_csv(f) for f in glob.glob("results/imagenet/*/*.csv")])
 acc = acc.groupby(["model", "method", "sparsity", "seed"], as_index=False).imagenet_knn_top1.last()
 a = (1 - acc.groupby(["model", "method", "sparsity"]).imagenet_knn_top1.mean()).rename("acc")  # error rate
 a.index = a.index.set_names(["model_x", "method_x", "sparsity_x"])
-d = pd.read_csv("results/phase2_cross_vit.csv")
+d = pd.read_csv("results/pruning_cross_vit.csv")
 d = d[(d.metric == MET) & (d.model_y == "qwen3-14b")]
 g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean")).join(a)
-p1 = pd.read_csv("results/phase1_cross.csv")
+p1 = pd.read_csv("results/prh_cross.csv")
 dense = p1[(p1.metric == MET) & (p1.model_x == "qwen3-14b")].set_index("model_y").score
 dense_acc = 1 - acc[acc.method == "none"].set_index("model").imagenet_knn_top1
 
@@ -72,7 +72,7 @@ def figure(ch):
     fig.suptitle("Pruned Vision Model Alignment vs ImageNet Error" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense language model (Qwen3-14B)",
                  fontsize=11)
     os.makedirs(args.out, exist_ok=True)
-    name = f"{args.out}/phase2_acc_alignment{'_channel' if ch else ''}_{MET}.png"
+    name = f"{args.out}/pruning_acc_alignment{'_channel' if ch else ''}_{MET}.png"
     for ext in ("png", "pdf"):
         fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
     plt.close(fig)

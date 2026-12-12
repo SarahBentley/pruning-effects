@@ -8,7 +8,7 @@ Each method's configs are joined in order of sparsity (5 -> 90%), starting from 
 Random: mean over 3 seeds of alignment and of cross-entropy (i.e. geometric-mean perplexity).
 Two figures: unstructured pruning, and MLP channel pruning (x-axis order = channel fraction c).
 
-Output: figures/phase2_ppl_alignment[_channel]_<metric>.png
+Output: figures/pruning_ppl_alignment[_channel]_<metric>.png
 """
 import argparse
 import os
@@ -32,11 +32,11 @@ BASE = {"magnitude": ("magnitude", "#0077BB"), "wanda-c4": ("Wanda-C4", "#EE7733
 plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False})
 
-d = pd.read_csv("results/phase2_cross_llm.csv")
+d = pd.read_csv("results/pruning_cross_llm.csv")
 d = d[(d.metric == MET) & (d.model_y == "dinov3-vit7b16") & ~d.method_x.isin(["wanda", "ch-wanda"])].copy()  # Wanda-WIT: removed
 d["ce"] = np.log(d.wikitext_ppl_x)
 g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean"), ce=("ce", "mean"))
-p1 = pd.read_csv("results/phase1_cross.csv")
+p1 = pd.read_csv("results/prh_cross.csv")
 dense = p1[(p1.metric == MET) & (p1.model_y == "dinov3-vit7b16")].set_index("model_x")
 
 def figure(ch):
@@ -71,7 +71,7 @@ def figure(ch):
     fig.suptitle("Pruned Language Model Alignment vs Perplexity" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense vision model (DINOv3-7B)",
                  fontsize=11)
     os.makedirs(args.out, exist_ok=True)
-    name = f"{args.out}/phase2_ppl_alignment{'_channel' if ch else ''}_{MET}.png"
+    name = f"{args.out}/pruning_ppl_alignment{'_channel' if ch else ''}_{MET}.png"
     for ext in ("png", "pdf"):
         fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
     plt.close(fig)

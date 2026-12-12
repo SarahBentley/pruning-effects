@@ -18,7 +18,7 @@ p.add_argument("--topk", type=int, default=10)
 p.add_argument("--pairing", default="max", choices=["max", "diag"],
                help="max over layer pairs (Huh et al.), or matched layers (pruned vs. own dense)")
 p.add_argument("--fixed-from", default=None,
-               help="dense-pair CSV (e.g. results/phase1_cross.csv): also score each pair at the layers that were "
+               help="dense-pair CSV (e.g. results/prh_cross.csv): also score each pair at the layers that were "
                     "best for the dense versions of the two models -> score_fixed, layer_x_fixed, layer_y_fixed")
 p.add_argument("--out", default="results/alignment.csv")
 p.add_argument("--overwrite", action="store_true", help="replace --out instead of appending")

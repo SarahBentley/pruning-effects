@@ -6,18 +6,18 @@ Each entry: the decision, the alternatives considered, and why.
 
 ## Ranked decisions (this session onward)
 
-1. **Phase 1 replicates Huh et al. Fig. 3 (cross-modal alignment vs. LM performance, across scale). Fig. 2 is
+1. **The PRH replication reproduces Huh et al. Fig. 3 (cross-modal alignment vs. LM performance, across scale). Fig. 2 is
    deferred.** Fig. 2 (vision-vision alignment vs. VTAB competence) needs a vision task metric, and ImageNet
-   isn't available yet. Vision-vision and LLM-LLM alignment are still computed (`results/phase1_{vit,llm}.csv`),
+   isn't available yet. Vision-vision and LLM-LLM alignment are still computed (`results/prh_{vit,llm}.csv`),
    so only the accuracy axis is missing.
-2. **Phase 2 comparisons: one side pruned, the other dense, plus drift.** Three CSVs:
+2. **Pruning-effects comparisons: one side pruned, the other dense, plus drift.** Three CSVs:
    (a) each pruned Qwen3 vs. every dense DINOv3, (b) each pruned DINOv3 vs. every dense Qwen3, both taking the
    max over layer pairs, and (c) "drift": each pruned model vs. its own dense version with matched layers.
    Pruning *both* sides is skipped for now. That would measure whether two degraded models still agree,
    which is a different question from whether pruning moves one model away from the shared representation.
-3. **Phase-2 cross-modal scores are reported two ways (you asked for both; the details below are mine).**
+3. **Pruning-effects cross-modal scores are reported two ways (you asked for both; the details below are mine).**
    `score` = max over layer pairs, as in Huh et al. `score_fixed` = the score at the layer pair that was best for
-   the *dense* versions of the same two models, taken from `results/phase1_cross.csv` separately per metric
+   the *dense* versions of the same two models, taken from `results/prh_cross.csv` separately per metric
    (so CKA uses CKA's dense best layers). The fixed score is read from the same layer-score matrix as the max, so
    `score_fixed <= score` always, and they are equal for dense pairs (checked). Drift is unchanged, since it already
    uses matched layers. Why this was needed: collapsed LLMs' max score drops to about 0.04 by moving to layers 1–6,
@@ -64,9 +64,9 @@ Each entry: the decision, the alternatives considered, and why.
 9. **The LM-performance x-axis is bits-per-byte on WikiText-2 test, not on 4M tokens of OpenWebText as in
    Huh et al.** Bits-per-byte is logged next to the perplexity you asked for, so our points use the same
    *kind* of axis as Fig. 3. The text distribution differs, so absolute values won't match theirs.
-10. **Phase 2 prunes all 11 phase-1 models**, not a subset. Each model is cheap (minutes per config), and this
+10. **The pruning experiments prune all 11 PRH-replication models**, not a subset. Each model is cheap (minutes per config), and this
    allows "pruned large model vs. dense smaller model" comparisons at matched nonzero-parameter counts.
-11. **Phase-2 headline figures use the strongest partner on the other side:** pruned Qwen3 vs. dense ViT-7B, and
+11. **Pruning-effects headline figures use the strongest partner on the other side:** pruned Qwen3 vs. dense ViT-7B, and
    pruned DINOv3 vs. dense Qwen3-14B. The x-axis is WikiText-2 bits-per-byte (log scale) so pruned points sit on the same
    axis as the dense Fig.-3-style curve. Other partners are in the CSVs. Random pruning is averaged over its 3 seeds,
    with the min–max range shaded.
@@ -83,21 +83,20 @@ Each entry: the decision, the alternatives considered, and why.
 14. **WikiText-2 protocol: the Wanda/SparseGPT one.** Join the test split with "\n\n", use non-overlapping
    2048-token windows, drop the remainder. Bits-per-byte = total NLL in bits / UTF-8 bytes of the
    predicted tokens (decoded per window).
-15. **Alignment for phase 1: both mutual k-NN (k=10) and linear CKA, max over layer pairs.** This matches the
+15. **Alignment for PRH replication: both mutual k-NN (k=10) and linear CKA, max over layer pairs.** This matches the
    paper's mutual k-NN setup; CKA is the robustness check from the proposal.
-16. **Pipeline.** Phase 1 uses one sbatch job per model, and alignment waits `afterok`: any failure blocks it,
-   rather than producing a partial table. Phase 2 uses one job per model that runs all its configs sequentially,
+16. **Pipeline.** PRH replication uses one sbatch job per model, and alignment waits `afterok`: any failure blocks it,
+   rather than producing a partial table. The pruning experiments use one job per model that runs all its configs sequentially,
    resubmittable because existing files are skipped. Alignment there waits `afterany` and globs whatever files
    exist, so one failed config doesn't block the other ~200.
 17. **Alignment metrics vectorized over layer pairs** (`metrics.layer_score_matrix`). Verified identical to the
-   per-pair implementation: unit test, and a re-score of all 60 phase-1 pairs (max diff 2e-7, same layers).
+   per-pair implementation: unit test, and a re-score of all 60 PRH-replication pairs (max diff 2e-7, same layers).
    Unbiased CKA still uses the per-pair loop.
 18. **Default `HF_HOME` in the sbatch scripts changed to `~/orcd/pool/hf`**, which matches `~/.bashrc` and the
    existing cache (it was `hf_cache`, which would have re-downloaded everything).
 19. **Environment: Python 3.11, latest torch (2.15) / transformers (5.24), unpinned.** Pin with `pip freeze` once
    results are final.
-20. **Work is committed on branch `prh-replication`, not `main`.** Phase 1 is pushed there, so it can be merged
-   via PR.
+20. **Work is committed on branch `rachel-alignment`, not `main`**, so it can be merged via PR.
 21. **Wanda calibrated on WIT (`wanda`, `ch-wanda`) removed (2026-12-10, your request).** Wanda is calibrated out of
    sample only: C4 for Qwen3 (`wanda-c4`, `ch-wanda-c4`), ImageNet train images for DINOv3 (`wanda-in`,
    `ch-wanda-in`). The method names are gone from `prune.py` / `calib.py`, the job scripts and the report; old rows in
@@ -115,7 +114,7 @@ Recorded so they show up in the write-up. Ranked the same way. Any of these can 
    The alternative is pruning both sides to the same sparsity; that answers a different question.
 3. **Alignment takes the max over all (LLM layer, ViT layer) pairs**, as in Huh et al. The best layer can
    move after pruning, so the max can hide damage. `layer_x`/`layer_y` are logged so this can be checked.
-   **Addressed 2026-11-30:** phase 2 also reports a fixed-layer score (entry 3 above).
+   **Addressed 2026-11-30:** the pruning experiments also report a fixed-layer score (entry 3 above).
 4. **Sparsity is set per layer (uniform), not globally.** Pruned: every `nn.Linear` except `lm_head`.
    Embeddings, norms and the ViT patch conv stay dense, so total-parameter sparsity is lower than the nominal level.
 5. **Wanda uses activation norms from one pass through the dense model**, not layer by layer through the

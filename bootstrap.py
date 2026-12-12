@@ -13,8 +13,8 @@ Resampling is with replacement. A duplicated item would be its own nearest neigh
 so in each draw every pair of copies of the same item is masked out of both models' k-NN (like the diagonal).
 CKA (biased HSIC, linear kernel) is computed on the resampled Gram matrices as is.
 
-Layers are the fixed ones (`score_fixed` in results/phase2*_cross_*.csv): the dense pair's best layers from
-results/phase1_cross.csv. Features are prepared as in align.py (outlier clamp over all layers, then L2 per layer).
+Layers are the fixed ones (`score_fixed` in results/pruning*_cross_*.csv): the dense pair's best layers from
+results/prh_cross.csv. Features are prepared as in align.py (outlier clamp over all layers, then L2 per layer).
 With no resampling the scores equal `score_fixed` (checked at the end of the run).
 
 Output: results/bootstrap/<features>_<family>.npz with, per metric, `keys` (model|method|sparsity|seed),
@@ -49,11 +49,11 @@ partner = args.partner or ("dinov3-vit7b16" if args.family == "llm" else "qwen3-
 out = args.out or f"results/bootstrap/{os.path.basename(args.features.rstrip('/'))}_{args.family}.npz"
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 
-p1 = pd.read_csv("results/phase1_cross.csv")
+p1 = pd.read_csv("results/prh_cross.csv")
 
 
 def fixed_layers(metric, model):
-    """(layer of `model`, layer of `partner`) at the dense pair's best layers. phase1_cross: x = Qwen3, y = DINOv3."""
+    """(layer of `model`, layer of `partner`) at the dense pair's best layers. prh_cross: x = Qwen3, y = DINOv3."""
     llm, vit = (model, partner) if args.family == "llm" else (partner, model)
     r = p1[(p1.metric == metric) & (p1.model_x == llm) & (p1.model_y == vit)].iloc[0]
     lx, ly = int(r.layer_x), int(r.layer_y)
@@ -139,10 +139,10 @@ np.savez_compressed(out, partner=partner, N=N, B=args.B, seed=args.seed,
                     **{f"{m}_{k}": v for m in res for k, v in zip(("keys", "full", "boot"), res[m])})
 print("saved", out)
 
-# check: no-resampling scores = score_fixed from the alignment CSVs (pruned rows) / phase1 (dense rows)
+# check: no-resampling scores = score_fixed from the alignment CSVs (pruned rows) / prh (dense rows)
 tag = os.path.basename(args.features.rstrip("/")).removeprefix("features")
 tag = f"_{tag.lstrip('_')}" if tag else ""
-csvs = [f"results/phase2{tag}_cross_{args.family}.csv", f"results/phase2{tag}_heldout_{args.family}.csv"]
+csvs = [f"results/pruning{tag}_cross_{args.family}.csv", f"results/pruning{tag}_heldout_{args.family}.csv"]
 ref = pd.concat([pd.read_csv(c) for c in csvs if os.path.exists(c)])
 ref = ref[ref.model_y == partner]
 for m in args.metrics:

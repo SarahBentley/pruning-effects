@@ -6,8 +6,8 @@
 > ties are broken by a stable sort; `ch-magnitude` scores a channel by the L2 norm of its
 > **outgoing** (`down_proj`) weights only; channel Wanda (`ch-wanda-c4`, `ch-wanda-in`) uses the **L2** (not L1) norm of those weights;
 > the sparsity grid is 0, 5, 10, 15, 20, 25, 50, 75, 90%. Everything else below still holds.
-> All pruned configs were re-run with the new library (`slurm/rerun_standardized.sh`); earlier
-> results are in `*_legacy/`.
+> All pruned configs were re-run with the new library (December 2026); the earlier results were removed from this
+> branch and are in git history (`git show 322ba6e:results_legacy/`).
 
 Code: `prune.py` (masks), `calib.py` (Wanda calibration data). Invoked by `extract.py` and `eval_imagenet.py`.
 
