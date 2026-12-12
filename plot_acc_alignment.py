@@ -10,6 +10,8 @@ Random: mean over 3 seeds of alignment and of accuracy.
 Two figures: unstructured pruning, and MLP channel pruning (order = channel fraction c).
 
 Output: figures/pruning_acc_alignment[_channel]_<metric>.{png,pdf}
+Also a "by sparsity" version: x = ImageNet k-NN top-1 accuracy (higher = better), points coloured by sparsity (light =
+5%, dark = 90%; method = marker shape): figures/pruning_acc_alignment_bysparsity[_channel]_<metric>.{png,pdf}
 """
 import argparse
 import glob
@@ -19,6 +21,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
+
+from plot_shade import method_handles, shade, sparsity_handles, style
 
 p = argparse.ArgumentParser()
 p.add_argument("--metric", default="mutual_knn", choices=["mutual_knn", "cka"])
@@ -79,5 +83,44 @@ def figure(ch):
     print("saved", name)
 
 
+def figure_bysparsity(ch):
+    pre = "ch-" if ch else ""
+    fig, axes = plt.subplots(2, 3, figsize=(7, 5.6), sharex=True, sharey=True, layout="constrained")
+    for ax, m in zip(axes.flat, MODELS):
+        x0, y0 = 1 - dense_acc[m], dense[m]
+        for meth, (lab, col) in BASE.items():
+            k = pre + meth
+            if (m, k) not in g.index.droplevel(2):
+                continue
+            e = g.loc[(m, k)].sort_index()
+            x, y = np.r_[x0, 1 - e.acc.values], np.r_[y0, e["align"].values]
+            mk, ls = style(k)
+            ax.plot(x, y, color="#8a8a8a", lw=0.9, ls=ls, zorder=2)
+            ax.scatter(x[1:], y[1:], s=30, marker=mk, zorder=3, c=[shade(sp) for sp in e.index],
+                       edgecolors="white", linewidths=0.5)
+        ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
+        ax.set_xlim(-0.03, 0.9)
+        ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8])
+        ax.set_title(NICE[m], fontsize=9.5, color=INK)
+        ax.grid(color=GRID, lw=0.8)
+    h = method_handles({k: ("channel " + v[0]) if ch else v[0] for k, v in BASE.items()})
+    h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense")]
+    fig.supxlabel("ImageNet k-NN top-1 accuracy", fontsize=9.5)
+    fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
+    l1 = fig.legend(handles=h, loc="upper center", bbox_to_anchor=(0.5, -0.005), ncol=4, frameon=False, fontsize=8.5)
+    fig.add_artist(l1)
+    fig.legend(handles=sparsity_handles(ch), loc="upper center", bbox_to_anchor=(0.5, -0.05), ncol=8, frameon=False,
+               fontsize=8, title="channel fraction c" if ch else "sparsity",
+               title_fontsize=8, handletextpad=0.1, columnspacing=0.9)
+    fig.suptitle("Pruned Vision Model Alignment vs ImageNet Accuracy" + (" (MLP Channel Pruning)" if ch else "")
+                 + "\nalignment with dense language model (Qwen3-14B)", fontsize=11)
+    name = f"{args.out}/pruning_acc_alignment_bysparsity{'_channel' if ch else ''}_{MET}.png"
+    for ext in ("png", "pdf"):
+        fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print("saved", name)
+
+
 for ch in (False, True):
     figure(ch)
+    figure_bysparsity(ch)
