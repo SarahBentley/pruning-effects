@@ -5,7 +5,7 @@
 Learning rate 1e-4 (the better setting for the pruned models). Two figures, one per way of matching Qwen3-0.6B's
 size: *prunable* (attention + MLP weights; 68.75% sparsity; main text) and *total* parameters (79.8%; appendix).
 Left: alignment with dense DINOv3 ViT-7B at the fixed layers (the dense pair's best layers), WIT eval set 0;
-middle: WikiText-2 perplexity (log); right: HellaSwag zero-shot accuracy (acc_norm, full validation set).
+right: WikiText-2 perplexity (log).
   - horizontal lines: the original dense Qwen3-0.6B and Qwen3-1.7B (before any training);
   - faint dashed: the same two dense models trained on the same FineWeb-Edu tokens (controls);
   - thick line: Qwen3-1.7B pruned with Wanda-C4 (fixed mask), then trained.
@@ -46,10 +46,9 @@ PRUNED = {"pru": (CPRU, "prunable", "1.7B pruned to 0.6B's attention + MLP weigh
           "tot": (CTOT, "total", "1.7B pruned to 0.6B's total parameters (79.8%), then trained",
                   "matched on total parameters")}
 for key, (pcol, tag, pname, sub) in PRUNED.items():
-    fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), layout="constrained", sharex=True)
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), layout="constrained", sharex=True)
     for ax, (y, ylab, log) in zip(axes, ((col, f"alignment ({MNAME})", False),
-                                         ("wikitext_ppl", "WikiText-2 perplexity (log)", True),
-                                         ("hellaswag_acc_norm", "HellaSwag accuracy (zero-shot)", None))):
+                                         ("wikitext_ppl", "WikiText-2 perplexity (log)", True))):
         for k, colr, name in (("d06", C06, "dense Qwen3-0.6B"), ("d17", C17, "dense Qwen3-1.7B")):
             d = R[k]
             v = d[y].iloc[0]
