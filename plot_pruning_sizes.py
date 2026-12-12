@@ -375,14 +375,7 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         ax.set_xlabel("effective size (parameters, log)")
     for ax in axes[:, 0]:
         ax.set_ylabel(f"alignment ({MNAME})")
-    smallest = f"Qwen3-{NICE[models[0]]}" if llm else f"ViT-{NICE[models[0]]}"
-    size_cut = (f"≥ {PARETO_MIN_EFF_LLM / 1e6:g}M" if llm
-                else f"≥ {min_eff / 1e6:.0f}M, half of {smallest}")
-    max_sp = max(s for s in d.sparsity_c.round(2).unique() if s < PARETO_MAX_SPARSITY - 1e-9)
-    finish(fig, axes, colors, models, family,
-           "Pareto Frontier of Alignment: Dense vs Pruned"
-           + ("" if show_all else
-              f"  (pruned configs with sparsity ≤ {max_sp:.0%} and effective size {size_cut})"),
+    finish(fig, axes, colors, models, family, "Pareto Frontier of Alignment: Dense vs Pruned",
            [Line2D([], [], ls="none", marker="o", ms=6, mfc=MUTED, mec="none", alpha=0.3,
                    label="pruned, off frontier"),
             Line2D([], [], color=INK, lw=1.5, label="dense frontier"),
