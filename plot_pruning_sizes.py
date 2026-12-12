@@ -390,31 +390,30 @@ def frontier_row(axes, d, dense, row, models, llm, colors, show_all):
             ax.set_ylim(ys.min() - pad, ys.max() + 2 * pad)
 
 
-def frontier_combined(parts, name, show_all=False):
-    """Pareto figures stacked like the sparsity figures: pruned Qwen3 on top, pruned DINOv3 below, each row with its
-    own title and size legend; one legend for the line styles at the bottom. parts: (d, dense, row, models, family,
-    title, llm)."""
-    fig = plt.figure(figsize=(7.6, 8.4 if show_all else 7.6), layout="constrained")
-    subs = fig.subfigures(len(parts), 1, hspace=0.04)
-    for sf, (d, dense, row, models, family, title, llm) in zip(subs, parts):
-        axes = sf.subplots(1, len(row), sharey=True)
+def frontier_pair(parts, name, title, show_all=False):
+    """One Pareto figure per pruning method: pruned Qwen3 (left) and pruned DINOv3 (right) side by side, each panel
+    with its own title and size legend; one legend for the line styles at the bottom.
+    parts: (d, dense, method, models, family, panel title, llm)."""
+    fig = plt.figure(figsize=(8.0, 4.4 if show_all else 4.0), layout="constrained")
+    subs = fig.subfigures(1, len(parts), wspace=0.03)
+    for sf, (d, dense, meth, models, family, ptitle, llm) in zip(subs, parts):
+        ax = sf.subplots(1, 1)
         colors = dict(zip(models, CAT6[:len(models)]))
-        frontier_row(axes, d, dense, row, models, llm, colors, show_all)
-        for ax in axes[1:]:
-            ax.tick_params(labelleft=False)
-        axes[0].set_ylabel(f"alignment ({MNAME})")
-        sf.suptitle(title, fontsize=10.5, color=INK)
+        frontier_row([ax], d, dense, [meth], models, llm, colors, show_all)
+        ax.set_title(ptitle, fontsize=9, color=INK)
+        ax.set_ylabel(f"alignment ({MNAME})")
         h = [Line2D([], [], ls="none", marker="o", ms=6, mfc=colors[m], mec="white", label=NICE[m]) for m in models]
         fam = Line2D([], [], ls="none", label=family)  # family name in front of its size entries
-        leg = sf.legend(handles=[fam] + h, fontsize=8, frameon=False, ncol=len(h) + 1, loc="outside lower center",
-                        handlelength=1.0, columnspacing=1.2)
+        leg = sf.legend(handles=[fam] + h, fontsize=7.5, frameon=False, ncol=len(h) + 1, loc="outside lower center",
+                        handlelength=0.8, handletextpad=0.3, columnspacing=0.8)
         leg.get_texts()[0].set_fontweight("bold")
     style = [Line2D([], [], color=INK, lw=1.5, label="dense frontier"),
              Line2D([], [], color=ACC_DARK, lw=2.0, ls=(0, (4, 2)), label="expanded frontier (dense + pruned)"),
              Patch(color=ACC, alpha=0.45, lw=0, label="gain from pruning"),
              Line2D([], [], ls="none", marker="o", ms=6, mfc=MUTED, mec="none", alpha=0.3, label="pruned, off frontier")]
-    fig.legend(handles=style, fontsize=8, frameon=False, ncol=2, loc="outside lower center", handlelength=2.2)
-    fig.suptitle("Pareto Frontier of Alignment: Dense vs Pruned", fontsize=11.5, color=INK)
+    fig.legend(handles=style, fontsize=7.5, frameon=False, ncol=4, loc="outside lower center", handlelength=2.0,
+               columnspacing=1.0)
+    fig.suptitle(title, fontsize=10.5, color=INK)
     save(fig, name)
 
 
@@ -514,13 +513,14 @@ for r, suf in enumerate(ROWS):  # unstructured, then MLP channel: pruned Qwen3 o
                        (Vd, GRID_VIT[r], vits, "DINOv3", SPARSITY_TITLE["vit"] + ct, sp_out[0])],
                       f"pruning_sparsity_combined{suf}", xmax=0.8 if suf else 1.0)  # channel: max ~0.73
 
-# Pareto figures: unstructured magnitude and Wanda only (no random, no channel pruning)
-for show_all, suf in ((False, ""), (True, "_all")):
-    frontier_combined([(Ld, dl, [m for m in GRID_LLM[0] if not m.endswith("random")], llms, "Qwen3",
-                        SPARSITY_TITLE["llm"], True),
-                       (Vd, dv, [m for m in GRID_VIT[0] if not m.endswith("random")], vits, "DINOv3",
-                        SPARSITY_TITLE["vit"], False)],
-                      f"pruning_frontier_combined{suf}", show_all=show_all)
+# Pareto figures: one per method (magnitude: main text; Wanda: appendix), language and vision side by side
+for meth, lm, vm, mt in (("magnitude", "magnitude", "magnitude", "Magnitude Pruning"),
+                         ("wanda", "wanda-c4", "wanda-in", "Wanda Pruning")):
+    for show_all, suf in ((False, ""), (True, "_all")):
+        frontier_pair([(Ld, dl, lm, llms, "Qwen3", f"Pruned Language vs Dense Vision (DINOv3-{NICE[args.vit]})", True),
+                       (Vd, dv, vm, vits, "DINOv3", f"Pruned Vision vs Dense Language (Qwen3-{NICE[args.llm]})", False)],
+                      f"pruning_frontier_{meth}{suf}",
+                      f"Pareto Frontier of Alignment: Dense vs Pruned ({mt})", show_all=show_all)
 
 f = pd.concat(out)
 f.to_csv(f"results/pruning_frontier_{args.metric}.csv", index=False)
