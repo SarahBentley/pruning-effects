@@ -74,8 +74,7 @@ for key, (pcol, tag, pname, sub) in PRUNED.items():
         ax.set_xlabel("continued-training tokens (FineWeb-Edu)")
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="outside lower center", ncol=3, frameon=False, fontsize=8)
-    fig.suptitle(f"Recovering alignment after pruning: Qwen3-1.7B pruned to Qwen3-0.6B's size ({sub}), then trained"
-                 "\nalignment with dense vision model (DINOv3-7B); learning rate 1e-4", fontsize=10)
+    fig.suptitle("Recovering Alignment After Pruning", fontsize=11)
     os.makedirs("figures", exist_ok=True)
     out = f"figures/recover_{tag}_{args.metric}"
     for ext in ("png", "pdf"):

@@ -272,7 +272,7 @@ prediction, and compare with the dense 0.6B trained on exactly the same tokens.
   Runs go to 100M tokens; dense 0.6B and both pruned models continue to 1B. A lower learning rate (1e-5) was also
   run to 100M; the pruned models recovered more slowly there (prunable-matched 0.113 at 100M).
 
-**Figure 3. Prunable-matched pruned 1.7B vs. the dense controls.** Total-matched version: Appendix.
+**Figure 3. Recovering alignment after pruning.** Qwen3-1.7B is pruned with Wanda-C4 to Qwen3-0.6B's attention + MLP weight count (68.75% sparsity), then trained on FineWeb-Edu with its sparsity mask fixed (purple). Dashed: dense Qwen3-0.6B and Qwen3-1.7B trained on the same tokens with the same settings (learning rate 1e-4); the dense 1.7B was trained to 100M tokens only. Solid horizontal lines: the original dense models before any training. Left: alignment (mutual k-NN) with dense DINOv3 ViT-7B at the fixed layers, WIT eval set 0. Right: WikiText-2 perplexity (log scale). x: continued-training tokens (linear below 1M, log above). The total-matched version is in Appendix A3.
 
 ![Recovery, prunable-matched](../../figures/recover_prunable_mutual_knn.png)
 
@@ -310,7 +310,7 @@ included; alignment below the axis break is compressed 4×.
 
 ![Pareto frontier, Wanda, all configs](../../figures/pruning_frontier_wanda_all_mutual_knn.png)
 
-**A3. Recovery, total-matched pruned 1.7B.**
+**A3. Recovering alignment after pruning, total-matched.** As Figure 3, but Qwen3-1.7B is pruned to Qwen3-0.6B's total parameter count (79.8% sparsity), which leaves it 35% fewer attention + MLP weights than the 0.6B (red).
 
 ![Recovery, total-matched](../../figures/recover_total_mutual_knn.png)
 
