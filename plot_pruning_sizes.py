@@ -285,65 +285,72 @@ def compress_low(axes, ys, dense_min, k=4.0):
 BREAK = Path([(-1, -1.0), (1, -0.1), (-1, 0.1), (1, 1.0)], [Path.MOVETO, Path.LINETO, Path.MOVETO, Path.LINETO])
 
 
-def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, show_all=False):
-    """Pareto frontiers of alignment vs. effective size (relative to the biggest dense model, log x), one panel per
-    method: the dense family's frontier (black) and the frontier of that method's pruned configs pooled over all
-    source sizes (orange; markers coloured by the size they were pruned from). Frontier = best alignment reachable at
-    or below a given effective size, drawn as a smooth monotone curve (PCHIP in log size) through the frontier points
-    (dense solid, pruned dotted). Pruned configs below PARETO_MIN_FRAC x the smallest dense model are dropped before
-    the frontier is computed. show_all: draw every pruned config (all sizes and sparsities, collapsed ones included)
-    and the expanded frontier over all of them; the returned flags always use the standard cuts. Returns all configs with an on_pareto flag (per method) and the dense excess (log-linear
-    interpolation of the dense family; NaN outside the dense size range)."""
-    big = models[-1]
-    bigname = f"Qwen3-{NICE[big]}" if llm else f"DINOv3 ViT-{NICE[big]}"
-    tot = params.total_params
-    dd = dense.loc[models].assign(eff=tot.reindex(models).values).sort_values("eff")
-    dd = dd[pareto(dd.eff.values, dd.score.values)]
-    rel = lambda e: e / tot[big]  # noqa: E731
-    on = np.zeros(len(d), bool)
+ACC, ACC_DARK = "#E6A817", "#9A6B00"  # gold: not one of the size colours, so the gain stands out
+
+
+def frontier_flags(d, dense, models, cap_col, llm):
+    """Per config: on_pareto (pruned only, per method) and on_pareto_expanded (with dense), using the standard cuts
+    (sparsity < PARETO_MAX_SPARSITY, size >= the Pareto size cut), plus the dense excess (log-linear interpolation of
+    the dense family; NaN outside the dense size range)."""
+    big, tot = models[-1], params.total_params
     min_eff = PARETO_MIN_EFF_LLM if llm else PARETO_MIN_FRAC * tot.reindex(models).min()
     ok = ((d.eff.values >= min_eff) & (d.sparsity_c.values < PARETO_MAX_SPARSITY - 1e-9)
           & ~d.sparsity_c.round(2).isin(HIDE_SPARSITIES).values)
-    acc, acc_dark = "#E6A817", "#9A6B00"  # gold: not one of the size colours, so the gain stands out
-    onc = np.zeros(len(d), bool)  # on the expanded frontier (dense + pruned)
+    on, onc = np.zeros(len(d), bool), np.zeros(len(d), bool)
     dfull = dense.loc[models].assign(eff=tot.reindex(models).values)
     for meth, g in d[ok].groupby("method"):
         idx = np.flatnonzero((d.method.values == meth) & ok)
         on[idx[pareto(g.eff.values, g.score_fixed.values)]] = True
         both = pareto(np.r_[g.eff.values, dfull.eff.values], np.r_[g.score_fixed.values, dfull.score.values])
         onc[idx[both[:len(g)]]] = True
-    d = d.assign(on_pareto=on, on_pareto_expanded=onc)
+    shown, _ = cap_cut(d, dense, models, cap_col, llm)
+    dl = dfull.sort_values("eff")
+    x, y = np.log(dl.eff.values), dl.score.values
+    lx = np.log(d.eff.values)
+    fr = np.where((lx >= x.min()) & (lx <= x.max()), np.interp(lx, x, y), np.nan)
+    return d.assign(on_pareto=on, on_pareto_expanded=onc, rel_size=d.eff / tot[big], frontier=fr,
+                    excess=d.score_fixed - fr, shown=shown)
 
-    def draw(ax, e, colors):
+
+def frontier_row(axes, d, dense, row, models, llm, colors, show_all):
+    """One row of Pareto panels (one per method): alignment vs. effective size (log x). Black: the dense family's
+    frontier; dashed gold: the frontier expanded with that method's pruned configs (upper envelope of the smoothed
+    dense and expanded curves, PCHIP in log size); gold area: the gain from pruning. Standard version: pruned configs
+    below PARETO_MAX_SPARSITY and above the size cut. show_all: every sparsity (collapsed configs included; Qwen3
+    still cut at 500M), the collapsed range compressed below an axis break, and no line left of the smallest dense
+    model."""
+    big, tot = models[-1], params.total_params
+    min_eff = PARETO_MIN_EFF_LLM if llm else PARETO_MIN_FRAC * tot.reindex(models).min()
+    dd = dense.loc[models].assign(eff=tot.reindex(models).values).sort_values("eff")
+    dd = dd[pareto(dd.eff.values, dd.score.values)]
+    dall = dense.loc[models].assign(eff=tot.reindex(models).values)[["eff", "score"]]
+    ldd = np.log(dd.eff.values)
+    dense_at = PchipInterpolator(ldd, dd.score.values)
+    lo_on = np.inf
+    for ax, meth in zip(axes, row):
+        e = d[(d.method == meth) & ~d.sparsity_c.round(2).isin(HIDE_SPARSITIES)]
         smooth(ax, dd.eff, dd.score, color=INK, lw=1.5, zorder=2)
         ax.scatter(dd.eff, dd.score, s=40, color=[colors[m] for m in dd.index], edgecolors=INK,
                    linewidths=1.1, zorder=4)
         for m in dd.index:  # dense model size labels
             ax.annotate(NICE[m], (dd.eff[m], dd.score[m]), xytext=(0, 7), textcoords="offset points",
                         ha="center", fontsize=7, color=MUTED, zorder=5)
-        # expanded frontier: Pareto over dense + this method's pruned configs
-        dall = dfull[["eff", "score"]]
-        keep = ((~e.sparsity_c.round(2).isin(HIDE_SPARSITIES) & ((e.eff >= min_eff) if llm else True)) if show_all
+        keep = (((e.eff >= min_eff) if llm else np.ones(len(e), bool)) if show_all
                 else (e.eff >= min_eff) & (e.sparsity_c < PARETO_MAX_SPARSITY - 1e-9))
         pr = e[keep][["eff", "score_fixed", "model"]].rename(columns={"score_fixed": "score"})
         allp = pd.concat([dall.assign(model=dall.index, dense=True), pr.assign(dense=False)], ignore_index=True)
         x = allp[pareto(allp.eff.values, allp.score.values)].sort_values("eff")
         if x.eff.max() < tot[big]:  # run the expanded frontier on to the biggest dense model
             x = pd.concat([x, allp[allp.dense & (allp.model == big)]]).sort_values("eff")
-        # Drawn as the upper envelope of the smoothed dense curve and the smoothed expanded-frontier curve, so it never
-        # dips below the dense curve between dense sizes; only pruned points above the dense curve are marked.
-        ldd = np.log(dd.eff.values)
-        dense_at = PchipInterpolator(ldd, dd.score.values)
         lg = np.linspace(np.log(x.eff.min()), np.log(x.eff.max()), 400)
         ye = PchipInterpolator(np.log(x.eff.values), x.score.values)(lg) if len(x) > 1 else np.full_like(lg, x.score.iloc[0])
         inside = (lg >= ldd.min()) & (lg <= ldd.max())
         yd = np.where(inside, dense_at(np.clip(lg, ldd.min(), ldd.max())), -np.inf)
         env = np.maximum(ye, yd)
-        ax.fill_between(np.exp(lg[inside]), yd[inside], env[inside], color=acc, alpha=0.45, lw=0, zorder=1)
-        # all-configs version: no line left of the smallest dense model (only collapsed configs live there)
+        ax.fill_between(np.exp(lg[inside]), yd[inside], env[inside], color=ACC, alpha=0.45, lw=0, zorder=1)
         ln = lg >= ldd.min() - 1e-9 if show_all else np.ones_like(lg, bool)
-        ax.plot(np.exp(lg[ln]), env[ln], color=acc_dark, lw=2.0, ls=(0, (4, 2)), zorder=3)
-        q = x[~x.dense]
+        ax.plot(np.exp(lg[ln]), env[ln], color=ACC_DARK, lw=2.0, ls=(0, (4, 2)), zorder=3)
+        q = x[~x.dense]  # pruned configs on the expanded frontier, above the dense curve
         lq = np.log(q.eff.values)
         qin = (lq >= ldd.min()) & (lq <= ldd.max())
         q = q[~qin | (q.score.values >= dense_at(np.clip(lq, ldd.min(), ldd.max())) - 1e-9)]
@@ -352,43 +359,63 @@ def frontier(d, dense, grid, models, family, title, name, cap_col, llm, fits, sh
         rest = pr[[(round(u), round(v, 6)) not in on_f for u, v in zip(pr.eff, pr.score)]]
         ax.scatter(rest.eff, rest.score, s=32, color=[colors[m] for m in rest.model], alpha=0.3, edgecolors="none",
                    zorder=2.5)
-    fig, axes, colors = panels(d, grid, models, draw, h=3.6 if show_all else 3.1, palette=CAT6)
-    drawn = d[d.method.isin([m for r in grid for m in r]) & ((d.eff >= min_eff) if llm else True)]
-    if show_all:
-        lo = min_eff if llm else drawn.eff.min() / 1.3
+        ax.set_title(label(meth), fontsize=9, color=INK)
+        ax.grid(color=GRID, lw=0.8)
+        lo_on = min(lo_on, q.eff.min() if len(q) else np.inf)
+    drawn = d[d.method.isin(row) & ~d.sparsity_c.round(2).isin(HIDE_SPARSITIES)
+              & ((d.eff >= min_eff) if llm else True)]
+    if llm:
+        lo = min_eff
     else:
-        lo = min_eff if llm else min(dd.eff.min(), d[d.on_pareto_expanded].eff.min()) / 1.3
+        lo = (drawn.eff.min() if show_all else min(dd.eff.min(), lo_on)) / 1.3
     hi = tot[big] * 1.4
     span = np.log10(hi / lo)  # fewer ticks the more decades the axis spans
     mults = (1, 2, 5) if span < 2.2 else ((1, 3) if span < 3.2 else (1,))
     ticks = [m * 10.0 ** k for k in range(6, 12) for m in mults if lo <= m * 10.0 ** k <= hi]
-    for ax in axes.flat:
+    for ax in axes:
         ax.set_xscale("log")
         ax.set_xlim(lo, hi)
         ax.xaxis.set_major_locator(plt.FixedLocator(ticks))
         ax.xaxis.set_minor_locator(plt.NullLocator())
         ax.xaxis.set_major_formatter(plt.FuncFormatter(
             lambda v, _: f"{v / 1e9:g}B" if v >= 1e9 else f"{v / 1e6:g}M"))
-    if show_all:  # compress the collapsed range so the frontier keeps most of the height
-        compress_low(axes, drawn.score_fixed, dd.score.min())
-    for ax in axes[-1]:
         ax.set_xlabel("effective size (parameters, log)")
-    for ax in axes[:, 0]:
-        ax.set_ylabel(f"alignment ({MNAME})")
-    finish(fig, axes, colors, models, family, "Pareto Frontier of Alignment: Dense vs Pruned",
-           [Line2D([], [], ls="none", marker="o", ms=6, mfc=MUTED, mec="none", alpha=0.3,
-                   label="pruned, off frontier"),
-            Line2D([], [], color=INK, lw=1.5, label="dense frontier"),
-            Line2D([], [], color=acc_dark, lw=2.0, ls=(0, (4, 2)), label="expanded frontier\n(dense + pruned)"),
-            Patch(color=acc, alpha=0.45, lw=0, label="gain from pruning")],
-           legend_title=f"{family} size", right=True)
+    if show_all:  # compress the collapsed range so the frontier keeps most of the height
+        compress_low(np.asarray(axes), drawn.score_fixed, dd.score.min())
+    if not show_all:
+        ys = np.r_[dd.score.values, drawn[(drawn.eff >= lo)
+                                          & (drawn.sparsity_c < PARETO_MAX_SPARSITY - 1e-9)].score_fixed.values]
+        pad = (ys.max() - ys.min()) * 0.06
+        for ax in axes:
+            ax.set_ylim(ys.min() - pad, ys.max() + 2 * pad)
+
+
+def frontier_combined(parts, name, show_all=False):
+    """Pareto figures stacked like the sparsity figures: pruned Qwen3 on top, pruned DINOv3 below, each row with its
+    own title and size legend; one legend for the line styles at the bottom. parts: (d, dense, row, models, family,
+    title, llm)."""
+    fig = plt.figure(figsize=(7.6, 8.4 if show_all else 7.6), layout="constrained")
+    subs = fig.subfigures(len(parts), 1, hspace=0.04)
+    for sf, (d, dense, row, models, family, title, llm) in zip(subs, parts):
+        axes = sf.subplots(1, len(row), sharey=True)
+        colors = dict(zip(models, CAT6[:len(models)]))
+        frontier_row(axes, d, dense, row, models, llm, colors, show_all)
+        for ax in axes[1:]:
+            ax.tick_params(labelleft=False)
+        axes[0].set_ylabel(f"alignment ({MNAME})")
+        sf.suptitle(title, fontsize=10.5, color=INK)
+        h = [Line2D([], [], ls="none", marker="o", ms=6, mfc=colors[m], mec="white", label=NICE[m]) for m in models]
+        fam = Line2D([], [], ls="none", label=family)  # family name in front of its size entries
+        leg = sf.legend(handles=[fam] + h, fontsize=8, frameon=False, ncol=len(h) + 1, loc="outside lower center",
+                        handlelength=1.0, columnspacing=1.2)
+        leg.get_texts()[0].set_fontweight("bold")
+    style = [Line2D([], [], color=INK, lw=1.5, label="dense frontier"),
+             Line2D([], [], color=ACC_DARK, lw=2.0, ls=(0, (4, 2)), label="expanded frontier (dense + pruned)"),
+             Patch(color=ACC, alpha=0.45, lw=0, label="gain from pruning"),
+             Line2D([], [], ls="none", marker="o", ms=6, mfc=MUTED, mec="none", alpha=0.3, label="pruned, off frontier")]
+    fig.legend(handles=style, fontsize=8, frameon=False, ncol=2, loc="outside lower center", handlelength=2.2)
+    fig.suptitle("Pareto Frontier of Alignment: Dense vs Pruned", fontsize=11.5, color=INK)
     save(fig, name)
-    shown, _ = cap_cut(d, dense, models, cap_col, llm)
-    dl = dense.loc[models].assign(eff=tot.reindex(models).values).sort_values("eff")
-    x, y = np.log(dl.eff.values), dl.score.values
-    lx = np.log(d.eff.values)
-    fr = np.where((lx >= x.min()) & (lx <= x.max()), np.interp(lx, x, y), np.nan)
-    return d.assign(rel_size=d.eff / tot[big], frontier=fr, excess=d.score_fixed - fr, shown=shown)
 
 
 def common(df):
@@ -461,12 +488,8 @@ def family_figs(d, dense, grid, models, family, t, tag, cap_col, llm, partner):
     for row, suf in zip(grid, ROWS):
         tt = t + (" — MLP channel pruning" if suf else " — unstructured pruning")
         cap = capability_fig(d, dense, [row], models, family, cap_col, tt, f"pruning_capability_{tag}{suf}", llm)
-    # Pareto figures: unstructured magnitude and Wanda only (no random, no channel pruning). The flags in the returned
-    # table are per method over all of d, so they do not depend on which methods are drawn.
-    prow = [m for m in grid[0] if not m.endswith("random")]
-    tt = t + " — unstructured pruning"
-    fr = frontier(d, dense, [prow], models, family, tt, f"pruning_frontier_{tag}", cap_col, llm, sp)
-    frontier(d, dense, [prow], models, family, tt, f"pruning_frontier_{tag}_all", cap_col, llm, sp, show_all=True)
+    # Pareto flags: per method over all of d (the figures, made below, show unstructured magnitude and Wanda only)
+    fr = frontier_flags(d, dense, models, cap_col, llm)
     sp_out.append(sp)
     cap_out.append(cap)
     out.append(fr.assign(partner=partner))
@@ -490,6 +513,14 @@ for r, suf in enumerate(ROWS):  # unstructured, then MLP channel: pruned Qwen3 o
     sparsity_combined([(Ld, GRID_LLM[r], llms, "Qwen3", SPARSITY_TITLE["llm"] + ct, sp_out[1]),
                        (Vd, GRID_VIT[r], vits, "DINOv3", SPARSITY_TITLE["vit"] + ct, sp_out[0])],
                       f"pruning_sparsity_combined{suf}", xmax=0.8 if suf else 1.0)  # channel: max ~0.73
+
+# Pareto figures: unstructured magnitude and Wanda only (no random, no channel pruning)
+for show_all, suf in ((False, ""), (True, "_all")):
+    frontier_combined([(Ld, dl, [m for m in GRID_LLM[0] if not m.endswith("random")], llms, "Qwen3",
+                        SPARSITY_TITLE["llm"], True),
+                       (Vd, dv, [m for m in GRID_VIT[0] if not m.endswith("random")], vits, "DINOv3",
+                        SPARSITY_TITLE["vit"], False)],
+                      f"pruning_frontier_combined{suf}", show_all=show_all)
 
 f = pd.concat(out)
 f.to_csv(f"results/pruning_frontier_{args.metric}.csv", index=False)

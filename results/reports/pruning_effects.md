@@ -156,42 +156,26 @@ the first pruned point x.
 | channel Wanda-IN | 0.28 | 0.34 | 0.22 | 0.27 | 0.50 | 0.48 |
 | channel random | 0.15 | 0.25 | 0.24 | 0.26 | 0.44 | 0.49 |
 
-*Pareto frontier, Qwen3, filtered.* Pruned configs with sparsity ≤ 25% and effective size ≥ 500M.
+*Pareto frontier, filtered.* Pruned configs with sparsity ≤ 25%; effective size ≥ 500M for Qwen3 (top) and ≥ 11M (half of ViT-S) for DINOv3 (bottom).
 
-![Qwen3 Pareto, unstructured](../../figures/pruning_frontier_llm_mutual_knn.png)
+![Pareto frontier, both families](../../figures/pruning_frontier_combined_mutual_knn.png)
 
-*Pareto frontier, Qwen3, all configs.* All pruned configs up to 90% sparsity and ≥ 500M, collapsed ones included; alignment below the axis break is compressed 4×.
+*Pareto frontier, all configs.* All pruned configs up to 90% sparsity (Qwen3 still ≥ 500M), collapsed ones included; alignment below the axis break is compressed 4×.
 
-![Qwen3 Pareto, unstructured, all configs](../../figures/pruning_frontier_llm_all_mutual_knn.png)
-
-*Pareto frontier, DINOv3, filtered.* Pruned configs with sparsity ≤ 25% and effective size ≥ 11M (half of ViT-S).
-
-![DINOv3 Pareto, unstructured](../../figures/pruning_frontier_vit_mutual_knn.png)
-
-*Pareto frontier, DINOv3, all configs.* All pruned configs up to 90% sparsity, collapsed ones included; alignment below the axis break is compressed 4×.
-
-![DINOv3 Pareto, unstructured, all configs](../../figures/pruning_frontier_vit_all_mutual_knn.png)
+![Pareto frontier, both families, all configs](../../figures/pruning_frontier_combined_all_mutual_knn.png)
 
 **The same figures under CKA** (fixed layers, eval set 0; collapse floor and dense references recomputed under CKA).
 
 ![Sparsity, unstructured, both families (CKA)](../../figures/pruning_sparsity_combined_cka.png)
 ![Sparsity, MLP channel, both families (CKA)](../../figures/pruning_sparsity_combined_channel_cka.png)
 
-*Pareto frontier, Qwen3, filtered (CKA).* Pruned configs with sparsity ≤ 25% and effective size ≥ 500M.
+*Pareto frontier (CKA), filtered.* Pruned configs with sparsity ≤ 25%; effective size ≥ 500M for Qwen3 (top) and ≥ 11M (half of ViT-S) for DINOv3 (bottom).
 
-![Qwen3 Pareto, unstructured (CKA)](../../figures/pruning_frontier_llm_cka.png)
+![Pareto frontier, both families (CKA)](../../figures/pruning_frontier_combined_cka.png)
 
-*Pareto frontier, Qwen3, all configs (CKA).* All pruned configs up to 90% sparsity and ≥ 500M, collapsed ones included; alignment below the axis break is compressed 4×.
+*Pareto frontier (CKA), all configs.* All pruned configs up to 90% sparsity (Qwen3 still ≥ 500M), collapsed ones included; alignment below the axis break is compressed 4×.
 
-![Qwen3 Pareto, all configs (CKA)](../../figures/pruning_frontier_llm_all_cka.png)
-
-*Pareto frontier, DINOv3, filtered (CKA).* Pruned configs with sparsity ≤ 25% and effective size ≥ 11M (half of ViT-S).
-
-![DINOv3 Pareto, unstructured (CKA)](../../figures/pruning_frontier_vit_cka.png)
-
-*Pareto frontier, DINOv3, all configs (CKA).* All pruned configs up to 90% sparsity, collapsed ones included; alignment below the axis break is compressed 4×.
-
-![DINOv3 Pareto, all configs (CKA)](../../figures/pruning_frontier_vit_all_cka.png)
+![Pareto frontier, both families, all configs (CKA)](../../figures/pruning_frontier_combined_all_cka.png)
 
 **Findings**
 
