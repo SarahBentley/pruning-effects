@@ -3,8 +3,8 @@
     python plot_dualaxis.py [--metric mutual_knn|cka]
 
 Left axis (blue): alignment with the headline dense partner at the fixed layers (pruned Qwen3 vs. dense ViT-7B,
-pruned DINOv3 vs. dense Qwen3-14B), eval set 0. Right axis (orange): WikiText-2 perplexity (Qwen3; log scale,
-flipped so that down = worse, like the other curves) or ImageNet k-NN top-1 (DINOv3). Sparsity 0 is the dense model.
+pruned DINOv3 vs. dense Qwen3-14B), eval set 0. Right axis (orange): performance degradation, up = worse, as in the other
+performance plots: WikiText-2 perplexity (Qwen3; log scale) or ImageNet error, 1 - k-NN top-1 (DINOv3). Sparsity 0 is the dense model.
 x = target sparsity (unstructured) or channel fraction c (MLP channel pruning). Random / channel random: mean over 3
 seeds for alignment and accuracy, median for perplexity.
 
@@ -49,17 +49,17 @@ def family(fam):
         g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean"), perf=("wikitext_ppl_x", "median"))
         dense = p1[p1.model_y == "dinov3-vit7b16"].set_index("model_x")
         dense = pd.DataFrame({"align": dense.score, "perf": dense.wikitext_ppl_x})
-        return models, g, dense, "WikiText-2 perplexity (log, flipped)", "the dense vision model (DINOv3-7B)"
+        return models, g, dense, "WikiText-2 perplexity (log)", "the dense vision model (DINOv3-7B)"
     models = [m for m in NICE if m.startswith("dinov3")]
     d = pd.read_csv("results/phase2_cross_vit.csv")
     d = d[(d.metric == MET) & (d.model_y == "qwen3-14b")]
-    a = acc.groupby(["model", "method", "sparsity"]).imagenet_knn_top1.mean() * 100
+    a = 1 - acc.groupby(["model", "method", "sparsity"]).imagenet_knn_top1.mean()  # error rate
     a.index = a.index.set_names(["model_x", "method_x", "sparsity_x"])
     g = d.groupby(["model_x", "method_x", "sparsity_x"]).agg(align=("score_fixed", "mean")).join(a.rename("perf"))
     dense = p1[p1.model_x == "qwen3-14b"].set_index("model_y")
     dense = pd.DataFrame({"align": dense.score,
-                          "perf": acc[acc.method == "none"].set_index("model").imagenet_knn_top1 * 100})
-    return models, g, dense, "ImageNet k-NN top-1 (%)", "the dense language model (Qwen3-14B)"
+                          "perf": 1 - acc[acc.method == "none"].set_index("model").imagenet_knn_top1})
+    return models, g, dense, "ImageNet error (1 − k-NN top-1)", "the dense language model (Qwen3-14B)"
 
 
 def figure(fam, channel):
@@ -75,7 +75,7 @@ def figure(fam, channel):
     if fam == "llm":
         plo, phi = np.log10(dense.perf.loc[models].min()) - 0.2, np.log10(sub.perf.max()) + 0.2
     else:
-        plo, phi = -3, 88
+        plo, phi = 0.1, 1.03
     for r, meth in enumerate(meths):
         for c, m in enumerate(models):
             ax = axes[r, c]
@@ -89,7 +89,7 @@ def figure(fam, channel):
             ax2 = ax.twinx()
             ax2.plot(x, np.log10(yp) if fam == "llm" else yp, color=PERF, lw=1.5, ls="--", marker="s", ms=3, zorder=2)
             if fam == "llm":
-                ax2.set_ylim(phi, plo)  # flipped: high perplexity (worse) at the bottom
+                ax2.set_ylim(plo, phi)  # up = worse, like the other performance plots
                 ticks = [t for t in range(int(np.ceil(plo)), int(np.floor(phi)) + 1)]
                 ax2.set_yticks(ticks, [f"$10^{{{t}}}$" for t in ticks])
             else:
@@ -114,7 +114,7 @@ def figure(fam, channel):
     fam_name = "Qwen3" if fam == "llm" else "DINOv3"
     kind = "MLP channel pruning" if channel else "unstructured pruning"
     fig.suptitle(f"Pruned {fam_name}, {kind}: alignment with {partner} (blue, left axis) vs. "
-                 f"{'language modelling' if fam == 'llm' else 'ImageNet accuracy'} (orange, right axis)", fontsize=10)
+                 f"{'perplexity' if fam == 'llm' else 'ImageNet error'} (orange, right axis; up = worse)", fontsize=10)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/phase2_dualaxis_{fam}{'_channel' if channel else ''}_{MET}.png"
     for ext in ("png", "pdf"):

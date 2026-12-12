@@ -315,8 +315,9 @@ the first pruned point x.
 ### Alignment vs. performance as you prune
 
 One panel per model size; x = sparsity (channel fraction c for channel pruning), shared by both curves. Blue (left
-axis): alignment with the headline dense partner at the fixed layers, eval set 0. Orange (right axis): ImageNet
-k-NN top-1 for DINOv3; WikiText-2 perplexity for Qwen3, on a log scale flipped so that down = worse. Sparsity 0 is
+axis): alignment with the headline dense partner at the fixed layers, eval set 0. Orange (right axis): performance
+degradation, up = worse, as in the other performance plots: ImageNet error (1 − k-NN top-1) for DINOv3; WikiText-2
+perplexity (log scale) for Qwen3. Collapse shows as alignment falling while the orange curve rises. Sparsity 0 is
 the dense model. Random / channel random: mean over 3 seeds (perplexity: median). `plot_dualaxis.py`.
 
 ![Qwen3, unstructured: alignment and perplexity vs. sparsity](../../figures/phase2_dualaxis_llm_mutual_knn.png)
