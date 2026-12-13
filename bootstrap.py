@@ -142,8 +142,7 @@ print("saved", out)
 # check: no-resampling scores = score_fixed from the alignment CSVs (pruned rows) / prh (dense rows)
 tag = os.path.basename(args.features.rstrip("/")).removeprefix("features")
 tag = f"_{tag.lstrip('_')}" if tag else ""
-csvs = [f"results/pruning{tag}_cross_{args.family}.csv", f"results/pruning{tag}_heldout_{args.family}.csv"]
-ref = pd.concat([pd.read_csv(c) for c in csvs if os.path.exists(c)])
+ref = pd.read_csv(f"results/pruning{tag}_cross_{args.family}.csv")
 ref = ref[ref.model_y == partner]
 for m in args.metrics:
     r = ref[ref.metric == m].assign(key=lambda d: d.model_x + "|" + d.method_x + "|" + d.sparsity_x.round(4).astype(str)

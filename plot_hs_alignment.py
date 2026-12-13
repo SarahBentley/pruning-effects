@@ -36,7 +36,7 @@ plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor":
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False})
 
 d = pd.read_csv("results/pruning_cross_llm.csv")
-d = d[(d.metric == MET) & (d.model_y == "dinov3-vit7b16") & ~d.method_x.isin(["wanda", "ch-wanda"])].copy()  # Wanda-WIT: removed
+d = d[(d.metric == MET) & (d.model_y == "dinov3-vit7b16")].copy()
 hs = pd.concat([pd.read_csv(f) for f in glob.glob("results/hellaswag/*/*.csv")])
 hs = hs.assign(acc=1 - hs.acc_norm)[["model", "method", "sparsity", "seed", "acc"]]  # error rate: 1 - accuracy
 d = d.merge(hs, left_on=["model_x", "method_x", "sparsity_x", "seed_x"], right_on=["model", "method", "sparsity", "seed"])

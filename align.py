@@ -1,4 +1,4 @@
-"""Score alignment between cached feature files; appends rows to a CSV.
+"""Score alignment between cached feature files (max over layer pairs, as in Huh et al.); appends rows to a CSV.
 
     python align.py --x features/qwen3-0.6b/*.pt --y features/dinov3-vitb16/none_s0.00_seed0.pt
 """
@@ -15,8 +15,6 @@ p.add_argument("--x", nargs="+", required=True)
 p.add_argument("--y", nargs="+", required=True)
 p.add_argument("--metrics", nargs="+", default=["mutual_knn", "cka"])
 p.add_argument("--topk", type=int, default=10)
-p.add_argument("--pairing", default="max", choices=["max", "diag"],
-               help="max over layer pairs (Huh et al.), or matched layers (pruned vs. own dense)")
 p.add_argument("--fixed-from", default=None,
                help="dense-pair CSV (e.g. results/prh_cross.csv): also score each pair at the layers that were "
                     "best for the dense versions of the two models -> score_fixed, layer_x_fixed, layer_y_fixed")
@@ -54,14 +52,14 @@ for fx in args.x:
             fixed = (None, None, None)
             if m in VECTORIZED:
                 S = all_layer_scores(x["feats"], y["feats"], m, **kw)
-                score, (i, j) = score_from_matrix(S, args.pairing)
+                score, (i, j) = score_from_matrix(S)
                 if args.fixed_from:
                     fi, fj = dense_layers[(m, x["model"], y["model"])]
                     fixed = (S[fi, fj].item(), fi, fj)
             else:
                 assert not args.fixed_from, f"--fixed-from needs a vectorized metric, not {m}"
-                score, (i, j) = best_layer_score(x["feats"], y["feats"], m, pairing=args.pairing, **kw)
-            row = {"metric": m, "score": score, "pairing": args.pairing, "layer_x": i, "layer_y": j,
+                score, (i, j) = best_layer_score(x["feats"], y["feats"], m, **kw)
+            row = {"metric": m, "score": score, "pairing": "max", "layer_x": i, "layer_y": j,
                    "topk": args.topk if m == "mutual_knn" else None}
             if args.fixed_from:
                 row.update(score_fixed=fixed[0], layer_x_fixed=fixed[1], layer_y_fixed=fixed[2])

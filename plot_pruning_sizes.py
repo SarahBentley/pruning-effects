@@ -4,8 +4,7 @@ points coloured by (pruned) model size; seed-mean for random / ch-random.
     python plot_pruning_sizes.py [--metric mutual_knn|cka] [--llm qwen3-14b] [--vit dinov3-vit7b16]
 
 Pruned ViTs are compared to dense --llm, pruned LLMs to dense --vit (eval set 0, fixed layers).
-- alignment retention  = score_fixed(pruned, dense partner) / score(dense, dense partner)
-- capability retention = ImageNet k-NN top-1, pruned / dense (DINOv3); WikiText-2 bpb, dense / pruned (Qwen3)
+- capability           = ImageNet k-NN top-1 (DINOv3) or WikiText-2 bits-per-byte (Qwen3)
 - effective size       = non-zero parameters used for features: all parameters except lm_head, minus pruned weights
                          (results/param_counts.csv from param_counts.py; achieved sparsity is over prunable weights)
 
@@ -13,14 +12,12 @@ Outputs (figures/<name>_<metric>.{png,pdf}):
   pruning_sparsity_combined[_channel]    alignment vs. block-weight sparsity: pruned Qwen3 (top row) and pruned DINOv3
                                         (bottom row), one panel per method; unstructured / MLP channel pruning
   results/pruning_collapse_<metric>.csv  per (method, size): collapse sparsity s1/2 (sigmoid midpoint), width, floor
-  (capability: alignment vs. 1 - bpb / ImageNet accuracy and the dense linear fit are computed for the CSV below,
-   but no longer drawn)
-  results/pruning_capability_line_<metric>.csv  per pruned config: fitted dense line at its capability and the excess
   pruning_frontier_{vit,llm}[_all]       Pareto frontier of alignment vs. effective size (log), unstructured magnitude and
                                         Wanda; dense family (black) as reference. _all: every pruned config is drawn
                                         (all sparsities and sizes, collapsed ones included), frontier over all of them
   results/pruning_frontier_<metric>.csv  per pruned config: frontier alignment at its effective size (log-linear
-                                        interpolation of the dense family; NaN outside its size range) and the excess
+                                        interpolation of the dense family; NaN outside its size range) and the excess;
+                                        `shown` = capability >= CAP_FRAC x the weakest dense model
 """
 import argparse
 import glob
@@ -44,13 +41,10 @@ p.add_argument("--out", default="figures")
 args = p.parse_args()
 
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
-ACCENT = "#c8590f"  # Pareto expanded frontier on Qwen3 figures (contrasts with the blue Qwen3 ramp)
-ACCENT_VIT = "#1b64be"  # ... and on DINOv3 figures (contrasts with the orange DINOv3 ramp)
 RAMP6 = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96", "#0e3d7e"]  # Qwen3 sizes, ordinal, light = small
 CAT6 = ["#0077BB", "#EE7733", "#009988", "#CC3311", "#33BBEE", "#EE3377"]  # Pareto figures: distinct size colours
 RAMP6_VIT = ["#fdc38d", "#fca65c", "#f8862f", "#e8690f", "#c4520a", "#9a3f08"]  # DINOv3 sizes (orange)
-# one figure per row (unstructured | MLP channel); columns: magnitude | Wanda (C4 / ImageNet calibration) | random.
-REMOVED = ("wanda", "ch-wanda")  # Wanda calibrated on WIT: a removed method; old rows in the CSVs are ignored
+# rows: unstructured | MLP channel; columns: magnitude | Wanda (C4 / ImageNet calibration) | random.
 GRID_LLM = [["magnitude", "wanda-c4", "random"], ["ch-magnitude", "ch-wanda-c4", "ch-random"]]
 GRID_VIT = [["magnitude", "wanda-in", "random"], ["ch-magnitude", "ch-wanda-in", "ch-random"]]
 ROWS = ("", "_channel")  # figure-name suffix per grid row
@@ -64,8 +58,7 @@ plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor":
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False})
 HIDE_SPARSITIES = (0.01,)  # drawn nowhere (still used in the collapse fits and CSVs)
 LOW_SPARSITIES = (0.01, 0.05, 0.1, 0.15, 0.2)  # low-sparsity sweep: not drawn on the sparsity figures
-CAP_SPARSITIES = (0.05, 0.1, 0.15, 0.2, 0.25, 0.5)  # capability figures: show only these sparsities (c for channel pruning)
-CAP_FRAC = 0.75  # capability figures: show pruned configs with capability >= CAP_FRAC x smallest dense model
+CAP_FRAC = 0.75  # frontier CSV `shown`: capability >= CAP_FRAC x the weakest dense model
 DOT = dict(s=32, edgecolors="white", linewidths=0.7, zorder=3)
 
 p1 = pd.read_csv("results/prh_cross.csv")
@@ -87,54 +80,13 @@ def save(fig, name):
     print(f"saved {args.out}/{name}_{args.metric}.png/.pdf")
 
 
-def finish(fig, axes, colors, models, family, title, extra=(), legend_title=None, two_rows=False, right=False):
-    h = [Line2D([], [], ls="none", marker="o", ms=6, mfc=colors[m], mec="white", label=NICE[m]) for m in models]
-    if right:  # one column to the right of the panels
-        fig.legend(handles=h + list(extra), frameon=False, fontsize=8, ncol=1, loc="center left",
-                   bbox_to_anchor=(1.0, 0.5), title=legend_title or f"pruned {family} size", title_fontsize=8)
-    elif two_rows:  # sizes on the first row, extras on the second (legend fills column-major)
-        n = max(len(h), len(extra))
-        blank = lambda: Line2D([], [], ls="none", label=" ")  # noqa: E731
-        r1 = h + [blank() for _ in range(n - len(h))]
-        r2 = list(extra) + [blank() for _ in range(n - len(extra))]
-        fig.legend(handles=[x for pair in zip(r1, r2) for x in pair], frameon=False, fontsize=7.5, ncol=n,
-                   loc="upper center", bbox_to_anchor=(0.5, 0.0), title=legend_title or f"pruned {family} size",
-                   title_fontsize=8, handlelength=1.8, columnspacing=1.0, handletextpad=0.5)
-    else:
-        fig.legend(handles=h + list(extra), frameon=False, fontsize=8, ncol=len(h) + len(extra), loc="upper center",
-                   bbox_to_anchor=(0.5, 0.0), title=legend_title or f"pruned {family} size", title_fontsize=8)
-    fig.suptitle(title.replace("  (", "\n(", 1), fontsize=10, color=INK)
-    for ax in axes.flat:
-        ax.grid(color=GRID, lw=0.8)
-        if not ax.has_data():
-            ax.set_visible(False)
-    fig.tight_layout(h_pad=1.5)
-
-
-def prep(df, dense, cap_col, cap_ret):
-    """Per (model, method, c): seed-mean of block sparsity, score, retentions, effective size."""
+def prep(df, cap_col):
+    """Per (model, method, c): seed-mean of block sparsity, score, capability, effective size."""
     df = df.copy()
-    df["align_ret"] = df.score_fixed / df.model.map(dense.score)
-    df["cap_ret"] = cap_ret(df[cap_col], df.model.map(dense[cap_col]))
     df["eff"] = df.model.map(params.total_params) - df.sparsity * df.model.map(params.prunable_weights)
     df["cap"] = df[cap_col]
     return df.groupby(["model", "method", "sparsity_c"], as_index=False)[
-        ["sparsity", "score_fixed", "align_ret", "cap_ret", "cap", "eff"]].mean()
-
-
-def panels(d, grid, models, draw, sharex=True, w=3.0, h=2.9, palette=None):
-    ramp = palette or (RAMP6_VIT if models[0].startswith("dinov3") else RAMP6)
-    colors = dict(zip(models, ramp[:len(models)] if palette else ramp[-len(models):]))
-    nr, nc = len(grid), max(map(len, grid))
-    fig, axes = plt.subplots(nr, nc, figsize=(nc * w, nr * h), sharey=True, sharex=sharex, squeeze=False)
-    for r, row in enumerate(grid):
-        for c, meth in enumerate(row):
-            ax = axes[r, c]
-            e = d[(d.method == meth) & ~d.sparsity_c.round(2).isin(HIDE_SPARSITIES)]
-            if len(e):
-                draw(ax, e, colors)
-                ax.set_title(label(meth), fontsize=9, color=INK)
-    return fig, axes, colors
+        ["sparsity", "score_fixed", "cap", "eff"]].mean()
 
 
 def sigmoid(x, top, floor, x50, w):
@@ -167,54 +119,6 @@ def collapse_fits(d, dense):
         rows.append(dict(method=meth, model=m, x50=x50, w=w, floor=floor[m], top=dense.loc[m, "score"], n=len(f),
                          min_sparsity=f.sparsity.min(), max_sparsity=f.sparsity.max()))
     return pd.DataFrame(rows)
-
-
-def capability_fig(d, dense, grid, models, family, cap_col, title, name, llm):
-    """Alignment (fixed) vs. raw capability. Reference: the dense family (black) and a linear fit of dense alignment
-    on 1 - bpb (Qwen3; Huh et al. Fig. 3) or on ImageNet accuracy (DINOv3), extrapolated (dashed)."""
-    # x = 1 - bpb (Qwen3) or accuracy (DINOv3), linear. Only the CAP_SPARSITIES configs are shown (no capability cut);
-    # the axes span all shown points.
-    lin = (lambda x: 1 - x) if llm else (lambda x: x)
-    dd = dense.loc[models].sort_values(cap_col)
-    dx = lin(dd[cap_col].values)
-    fit = np.polyfit(dx, dd.score.values, 1)
-    shown = d[d.sparsity_c.round(2).isin(CAP_SPARSITIES) & d.cap.notna()]
-    span = max(lin(shown.cap).max(), dx.max()) - min(lin(shown.cap).min(), dx.min())
-    XMIN = min(lin(shown.cap).min(), dx.min()) - 0.03 * span
-    xmax = max(lin(shown.cap).max(), dx.max()) + 0.03 * span
-    xs = np.linspace(XMIN, xmax, 200)
-    ys = pd.concat([shown.score_fixed, dd.score])
-    pad = 0.08 * (ys.max() - ys.min())
-    ylim = (ys.min() - pad, ys.max() + pad)
-
-    def draw(ax, e, colors):
-        ax.plot(xs, np.polyval(fit, xs), color=MUTED, lw=1.0, ls="--", zorder=1)
-        ax.plot(dx, dd.score, color=INK, lw=1.5, zorder=2)
-        ax.scatter(dx, dd.score, s=40, color=[colors[m] for m in dd.index], edgecolors=INK, linewidths=1.1, zorder=4)
-        for m in models:
-            f = e[(e.model == m) & e.index.isin(shown.index)]
-            ax.scatter(lin(f.cap), f.score_fixed, color=colors[m], **DOT)
-    fig, axes, colors = panels(d, grid, models, draw, h=2.8)
-    for ax in axes.flat:
-        ax.set_ylim(*ylim)
-        ax.set_xlim(XMIN, xmax)
-        if not llm:
-            ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-    for ax in axes[-1]:
-        ax.set_xlabel("1 − bits-per-byte (WikiText-2)" if llm else "ImageNet k-NN top-1")
-    for ax in axes[:, 0]:
-        ax.set_ylabel(f"alignment ({MNAME})")
-    fitlab = "linear fit to dense (vs. 1 − bpb)" if llm else "linear fit to dense (vs. accuracy)"
-    extra = [Line2D([], [], color=INK, lw=1.5, marker="o", ms=6, mfc="white", mec=INK, label="dense family"),
-             Line2D([], [], color=MUTED, lw=1.0, ls="--", label=fitlab)]
-    drawn = d.method.isin(sum(grid, []))
-    title = (f"{title}  (shown: sparsity / channel fraction " + ", ".join(f"{x:.0%}" for x in CAP_SPARSITIES)
-             + f"; {shown.method.isin(sum(grid, [])).sum()}/{drawn.sum()} pruned configs)")
-    finish(fig, axes, colors, models, family, title, extra)
-    plt.close(fig)  # capability figures are hard to read: not saved (the capability-line CSV is still written)
-    line = np.polyval(fit, lin(d.cap.values))
-    inr = (d.cap >= dd[cap_col].min()) & (d.cap <= dd[cap_col].max())
-    return d.assign(line=line, excess=d.score_fixed - line, in_dense_range=inr, shown=d.index.isin(shown.index))
 
 
 def cap_cut(d, dense, models, cap_col, llm):
@@ -418,7 +322,7 @@ def frontier_pair(parts, name, title, show_all=False):
 
 
 def common(df):
-    df = df[(df.metric == args.metric) & ~df.method_x.isin(REMOVED)]
+    df = df[df.metric == args.metric]
     return df.rename(columns={"model_x": "model", "method_x": "method", "sparsity_x": "sparsity_c",
                               "achieved_sparsity_x": "sparsity", "seed_x": "seed"})
 
@@ -431,8 +335,8 @@ V = V[V.model_y == args.llm].merge(acc.rename(columns={"sparsity": "sparsity_c"}
                                    on=["model", "method", "sparsity_c", "seed"], how="left")
 dv = p1[p1.model_x == args.llm].set_index("model_y")[["score"]].loc[vits]
 dv["imagenet_knn_top1"] = acc[acc.method == "none"].set_index("model").imagenet_knn_top1.reindex(vits)
-Vd = prep(V, dv, "imagenet_knn_top1", lambda x, x0: x / x0)
-sp_out, cap_out = [], []
+Vd = prep(V, "imagenet_knn_top1")
+sp_out = []
 
 
 SPARSITY_TITLE = {"llm": f"Pruned Language vs Dense Vision Model (DINOv3-{NICE[args.vit]}) Alignment",
@@ -480,22 +384,13 @@ def sparsity_combined(parts, name, xmax=1.0):
     save(fig, name)
 
 
-def family_figs(d, dense, grid, models, family, t, tag, cap_col, llm, partner):
-    """One figure per grid row (unstructured, then MLP channel) for each figure type. The returned tables cover all
-    methods in d, so they are kept once per family."""
-    sp = collapse_fits(d, dense)
-    for row, suf in zip(grid, ROWS):
-        tt = t + (" — MLP channel pruning" if suf else " — unstructured pruning")
-        cap = capability_fig(d, dense, [row], models, family, cap_col, tt, f"pruning_capability_{tag}{suf}", llm)
-    # Pareto flags: per method over all of d (the figures, made below, show unstructured magnitude and Wanda only)
-    fr = frontier_flags(d, dense, models, cap_col, llm)
-    sp_out.append(sp)
-    cap_out.append(cap)
-    out.append(fr.assign(partner=partner))
+def family_tables(d, dense, models, cap_col, llm, partner):
+    """Collapse fits and Pareto flags over every method in d (the figures show a subset)."""
+    sp_out.append(collapse_fits(d, dense))
+    out.append(frontier_flags(d, dense, models, cap_col, llm).assign(partner=partner))
 
 
-t = f"Pruned DINOv3 vs. dense Qwen3-{NICE[args.llm]}"
-family_figs(Vd, dv, GRID_VIT, vits, "DINOv3", t, "vit", "imagenet_knn_top1", False, args.llm)
+family_tables(Vd, dv, vits, "imagenet_knn_top1", False, args.llm)
 
 # --- pruned Qwen3 vs. dense DINOv3 ---------------------------------------------------
 llms = [m for m in MODELS if m.startswith("qwen3-")]
@@ -503,9 +398,8 @@ L = common(pd.read_csv("results/pruning_cross_llm.csv"))
 L = L[L.model_y == args.vit].rename(columns={"wikitext_bpb_x": "bpb"})
 dl = p1[p1.model_y == args.vit].set_index("model_x")[["score", "wikitext_bpb_x"]].loc[llms].rename(
     columns={"wikitext_bpb_x": "bpb"})
-Ld = prep(L, dl, "bpb", lambda x, x0: x0 / x)
-t = f"Pruned Qwen3 vs. dense DINOv3 ViT-{NICE[args.vit]}"
-family_figs(Ld, dl, GRID_LLM, llms, "Qwen3", t, "llm", "bpb", True, args.vit)
+Ld = prep(L, "bpb")
+family_tables(Ld, dl, llms, "bpb", True, args.vit)
 
 for r, suf in enumerate(ROWS):  # unstructured, then MLP channel: pruned Qwen3 on top, pruned DINOv3 below
     ct = "\n(MLP Channel Pruning)" if suf else ""
@@ -532,15 +426,6 @@ for fam, g in ok.groupby(ok.model.str.split("-").str[0]):
           f">0.005={(g.excess > 0.005).sum()} max={g.excess.max():+.4f} median={g.excess.median():+.4f}")
 print(ok.sort_values("excess", ascending=False).head(12)[["model", "method", "sparsity_c", "eff", "score_fixed",
                                                          "frontier", "excess"]].to_string(index=False))
-
-c = pd.concat(cap_out).dropna(subset=["cap"])
-c.to_csv(f"results/pruning_capability_line_{args.metric}.csv", index=False)
-c["fam"] = c.model.str.split("-").str[0]
-for (fam, r), g in c[c.shown].groupby(["fam", "in_dense_range"]):
-    print(f"capability line ({args.metric}, shown only) {fam} in_dense_range={r}: n={len(g)} above={(g.excess > 0).sum()} "
-          f"median excess={g.excess.median():+.4f}")
-print(c[c.shown].groupby(["fam", "method"]).apply(lambda g: f"{(g.excess > 0).sum()}/{len(g)} med {g.excess.median():+.3f}",
-                                         include_groups=False).to_string())
 
 sp = pd.concat(sp_out)
 sp.to_csv(f"results/pruning_collapse_{args.metric}.csv", index=False)

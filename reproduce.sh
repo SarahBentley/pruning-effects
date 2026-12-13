@@ -25,7 +25,7 @@ figures() {
   $PY plot_prh_vit7b.py > /dev/null
   step "Pruning-effects figures (results/reports/pruning_effects.md)"
   for m in mutual_knn cka; do
-    $PY plot_pruning_sizes.py --metric $m > /dev/null   # sparsity grids, Pareto frontiers, capability
+    $PY plot_pruning_sizes.py --metric $m > /dev/null   # sparsity grids, Pareto frontiers, collapse table
     $PY plot_dualaxis.py --metric $m                    # alignment and performance vs. sparsity
     $PY plot_hs_alignment.py --metric $m                # alignment vs. HellaSwag accuracy (Qwen3)
     $PY plot_acc_alignment.py --metric $m               # alignment vs. ImageNet accuracy (DINOv3)

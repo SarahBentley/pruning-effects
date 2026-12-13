@@ -1,9 +1,0 @@
-model,method,sparsity,seed,achieved_sparsity,imagenet_knn_top1,k,temperature,n_bank,n_query
-dinov3-vit7b16,ch-wanda,0.05,0,0.030029296875,0.8271,20,0.07,52296,10000
-dinov3-vit7b16,ch-wanda,0.1,0,0.0599853515625,0.8261,20,0.07,52296,10000
-dinov3-vit7b16,ch-wanda,0.15,0,0.0900146484375,0.827,20,0.07,52296,10000
-dinov3-vit7b16,ch-wanda,0.2,0,0.119970703125,0.8257,20,0.07,52296,10000
-dinov3-vit7b16,ch-wanda,0.25,0,0.15,0.8242,20,0.07,52296,10000
-dinov3-vit7b16,ch-wanda,0.5,0,0.3,0.7477,20,0.07,52296,10000
-dinov3-vit7b16,ch-wanda,0.75,0,0.45,0.4958,20,0.07,52296,10000
-dinov3-vit7b16,ch-wanda,0.9,0,0.5400146484375,0.2104,20,0.07,52296,10000

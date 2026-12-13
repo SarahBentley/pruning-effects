@@ -10,17 +10,17 @@ Each entry: the decision, the alternatives considered, and why.
    deferred.** Fig. 2 (vision-vision alignment vs. VTAB competence) needs a vision task metric, and ImageNet
    isn't available yet. Vision-vision and LLM-LLM alignment are still computed (`results/prh_{vit,llm}.csv`),
    so only the accuracy axis is missing.
-2. **Pruning-effects comparisons: one side pruned, the other dense, plus drift.** Three CSVs:
+2. **Pruning-effects comparisons: one side pruned, the other dense.** Two CSVs:
    (a) each pruned Qwen3 vs. every dense DINOv3, (b) each pruned DINOv3 vs. every dense Qwen3, both taking the
-   max over layer pairs, and (c) "drift": each pruned model vs. its own dense version with matched layers.
+   max over layer pairs. (A third, "drift": each pruned model vs. its own dense version with matched layers, was
+   computed but never used, and was removed on 2026-12-12.)
    Pruning *both* sides is skipped for now. That would measure whether two degraded models still agree,
    which is a different question from whether pruning moves one model away from the shared representation.
 3. **Pruning-effects cross-modal scores are reported two ways (you asked for both; the details below are mine).**
    `score` = max over layer pairs, as in Huh et al. `score_fixed` = the score at the layer pair that was best for
    the *dense* versions of the same two models, taken from `results/prh_cross.csv` separately per metric
    (so CKA uses CKA's dense best layers). The fixed score is read from the same layer-score matrix as the max, so
-   `score_fixed <= score` always, and they are equal for dense pairs (checked). Drift is unchanged, since it already
-   uses matched layers. Why this was needed: collapsed LLMs' max score drops to about 0.04 by moving to layers 1–6,
+   `score_fixed <= score` always, and they are equal for dense pairs (checked). Why this was needed: collapsed LLMs' max score drops to about 0.04 by moving to layers 1–6,
    which are close to the never-pruned token embeddings. At fixed layers, the same configs score about 0.02–0.035.
    That is still above chance (k/N ≈ 0.01), plausibly because the residual stream carries the embedding through
    to deep layers. Results that hold under both scores are the ones to state.
@@ -49,7 +49,7 @@ Each entry: the decision, the alternatives considered, and why.
    duplicated samples become each other's nearest neighbors. **Plan (2026-11-30):** Huh et al. report no
    eval-set uncertainty: the only error bars (Fig. 2) are standard errors across models, with no bootstrap or subsets.
    We go further in two ways. (a) Robustness to k, as in their App. A: mutual k-NN re-scored at k=5 and k=20
-   (`slurm/k_sensitivity.sbatch`). (b) Eval-set error bars: 2 extra disjoint 1,024-pair sets (`calib.eval_set`)
+   (`slurm/pruning_extras.sbatch`). (b) Eval-set error bars: 2 extra disjoint 1,024-pair sets (`calib.eval_set`)
    drawn from `wit_4096` minus `wit_1024`, minus the 128 Wanda calibration captions, minus duplicate captions,
    shuffled with seed 0. Only ~2.9k pairs remain, so 3 sets in total. Re-extracted for all 11 dense models plus
    pruned Qwen3-14B and ViT-7B (the headline configs), not all 251. Pruning calibration is unchanged, so
@@ -99,8 +99,8 @@ Each entry: the decision, the alternatives considered, and why.
 20. **Work is committed on branch `rachel-alignment`, not `main`**, so it can be merged via PR.
 21. **Wanda calibrated on WIT (`wanda`, `ch-wanda`) removed (2026-12-10, your request).** Wanda is calibrated out of
    sample only: C4 for Qwen3 (`wanda-c4`, `ch-wanda-c4`), ImageNet train images for DINOv3 (`wanda-in`,
-   `ch-wanda-in`). The method names are gone from `prune.py` / `calib.py`, the job scripts and the report; old rows in
-   the result CSVs and old feature files are ignored by the plotting scripts. Eval sets 1–2 still exclude the 128 WIT
+   `ch-wanda-in`). The method names are gone from `prune.py` / `calib.py`, the job scripts and the report; their rows were
+   deleted from the result CSVs on 2026-12-12 (they are in git history). Eval sets 1–2 still exclude the 128 WIT
    items that were used for calibration, so they are unchanged.
 
 ## Already in the scaffold (before 2026-11-27), not specified in the proposal

@@ -11,7 +11,6 @@ Output: figures/pruning_acc_alignment_<metric>.{png,pdf}
 """
 import argparse
 import glob
-import os
 
 import matplotlib.pyplot as plt
 import numpy as np

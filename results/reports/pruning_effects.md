@@ -373,8 +373,7 @@ and Wanda flat to 50%, random dropping early). `plot_coco.py`.
 
 ## Artifacts
 
-- `results/pruning_cross_{llm,vit}.csv`: cross-modal alignment, eval set 0 (`score` = max, `score_fixed`). Rows with
-  method `wanda` / `ch-wanda` are WIT-calibrated Wanda, not used here.
+- `results/pruning_cross_{llm,vit}.csv`: cross-modal alignment, eval set 0 (`score` = max, `score_fixed`).
 - `results/pruning_{set1,set2,coco5k}_*.csv`: other eval sets; `results/pruning[_*]_zero_{llm,vit}.csv`:
   embeddings-only; `results/pruning_cross_llm_k{5,20}.csv`: k = 5 / 20; `results/bootstrap/`: Δ ± values
 - `results/imagenet/`, `results/hellaswag/`: competence; `results/recover/`: recovery evaluations and training loss
