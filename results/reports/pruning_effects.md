@@ -254,6 +254,7 @@ at the layers chosen on WIT. Dense Qwen3-14B × ViT-7B: mutual k-NN 0.104. Chanc
   Wanda-C4 match at 50% despite ppl 303 vs. 7.59, Wanda beats magnitude at 75%, and ViT-7B lasts longer.
 - **The token-identity floor is higher on COCO** (embeddings-only 0.070, 0.67 of dense vs. 0.24 on WIT): short,
   literal captions are largely matched by which words they contain.
+- Figure: Appendix A7.
 
 ## Recovering alignment after pruning (continued pretraining)
 
@@ -354,6 +355,16 @@ included; alignment below the axis break is compressed 4×.
 ![DINOv3, alignment vs. ImageNet accuracy (CKA)](../../figures/pruning_acc_alignment_cka.png)
 
 ![Recovery, prunable-matched (CKA)](../../figures/recover_prunable_cka.png)
+
+**A7. COCO-5k.** Alignment vs. sparsity for the headline pair on COCO-5k (solid) and WIT (faint dashed), at the layers
+chosen on WIT. Left: pruned Qwen3-14B vs. dense ViT-7B; right: pruned ViT-7B vs. dense Qwen3-14B. Top: unstructured
+pruning; bottom: MLP channel pruning (x = channel fraction c). Grey dotted: COCO embeddings-only floor. Absolute scores
+are lower on COCO (dense 0.104 vs. 0.160), but each curve has the same shape as on WIT (e.g. unstructured magnitude
+and Wanda flat to 50%, random dropping early). `plot_coco.py`.
+
+![COCO-5k, alignment vs. sparsity](../../figures/pruning_coco5k_mutual_knn.png)
+
+![COCO-5k, alignment vs. sparsity (CKA)](../../figures/pruning_coco5k_cka.png)
 
 ## Artifacts
 

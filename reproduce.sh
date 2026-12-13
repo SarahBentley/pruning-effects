@@ -29,6 +29,7 @@ figures() {
     $PY plot_dualaxis.py --metric $m                    # alignment and performance vs. sparsity
     $PY plot_hs_alignment.py --metric $m                # alignment vs. HellaSwag accuracy (Qwen3)
     $PY plot_acc_alignment.py --metric $m               # alignment vs. ImageNet accuracy (DINOv3)
+    $PY plot_coco.py --metric $m                        # COCO-5k robustness (headline pair)
     $PY plot_recover.py --metric $m                     # recovery by continued pretraining
   done
   step "done: figures/ (png + pdf); derived tables in results/"
