@@ -318,14 +318,16 @@ included; alignment below the axis break is compressed 4×.
 ![Qwen3, unstructured: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_mutual_knn.png)
 
 *Figure A4a. Alignment vs. performance for pruned language models.* Each panel is one Qwen3 size, pruned with
-magnitude, Wanda (calibrated on C4) or random pruning (mean of 3 seeds) at 5–90% sparsity. x: zero-shot HellaSwag
+magnitude, Wanda (calibrated on C4) or random pruning, either unstructured (solid) or by removing MLP channels (dashed),
+at 5–90% sparsity or channel fraction; random is the mean of 3 seeds. x: zero-shot HellaSwag
 accuracy (dotted line: chance, 0.25). y: alignment (mutual k-NN) with the dense DINOv3 ViT-7B on WIT. Each line starts
 at the dense model (star) and follows increasing sparsity.
 
 ![DINOv3, unstructured: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_mutual_knn.png)
 
 *Figure A4b. Alignment vs. performance for pruned vision models.* Each panel is one DINOv3 size, pruned with magnitude,
-Wanda (calibrated on ImageNet) or random pruning (mean of 3 seeds) at 5–90% sparsity. x: ImageNet k-NN top-1 accuracy.
+Wanda (calibrated on ImageNet) or random pruning, either unstructured (solid) or by removing MLP channels (dashed), at
+5–90% sparsity or channel fraction; random is the mean of 3 seeds. x: ImageNet k-NN top-1 accuracy.
 y: alignment (mutual k-NN) with the dense Qwen3-14B on WIT. Each line starts at the dense model (star) and follows
 increasing sparsity.
 
@@ -336,14 +338,6 @@ increasing sparsity.
 ![Qwen3, channel: alignment and perplexity vs. channel fraction](../../figures/pruning_dualaxis_llm_channel_mutual_knn.png)
 
 ![DINOv3, channel: alignment and ImageNet accuracy vs. channel fraction](../../figures/pruning_dualaxis_vit_channel_mutual_knn.png)
-
-![Qwen3, MLP channel: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_channel_mutual_knn.png)
-
-*As Figure A4a, but with MLP channel pruning; points are channel fractions c = 5–90%.*
-
-![DINOv3, MLP channel: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_channel_mutual_knn.png)
-
-*As Figure A4b, but with MLP channel pruning; points are channel fractions c = 5–90%.*
 
 **A6. CKA versions** of the main figures.
 
