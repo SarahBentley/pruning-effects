@@ -1,0 +1,62 @@
+series,task,kind,method,sparsity,x,n,acc_mean,acc_se,ib_same_state_ib_mean,ib_same_state_ib_se,ib_diff_state_loss_mean,ib_diff_state_loss_se
+small dense,lattice,small,none,0.2500,0.2500,3,0.9998,0.0002,0.3922,0.0309,0.7496,0.0162
+small dense,lattice,small,none,0.5000,0.5000,3,1.0000,0.0000,0.5145,0.0494,0.8138,0.0025
+small dense,lattice,small,none,0.7500,0.7500,3,1.0000,0.0000,0.5032,0.0189,0.8482,0.0094
+small dense,lattice,small,none,0.9000,0.9000,3,0.9999,0.0001,0.5496,0.0064,0.8851,0.0086
+random,lattice,retrained,none,0.0000,0.0000,3,0.9998,0.0001,0.4741,0.0101,0.7591,0.0105
+random,lattice,retrained,random,0.2500,0.2500,3,0.9999,0.0001,0.5756,0.0224,0.8255,0.0068
+random,lattice,retrained,random,0.5000,0.5000,3,1.0000,0.0000,0.6638,0.0065,0.8840,0.0066
+random,lattice,retrained,random,0.7500,0.7500,3,0.9998,0.0002,0.7259,0.0553,0.9026,0.0175
+random,lattice,retrained,random,0.9000,0.9000,3,0.9999,0.0001,0.7687,0.0468,0.9346,0.0120
+magnitude,lattice,retrained,none,0.0000,0.0000,3,0.9998,0.0001,0.4741,0.0101,0.7591,0.0105
+magnitude,lattice,retrained,magnitude,0.2500,0.2500,3,0.9998,0.0002,0.5938,0.0020,0.8211,0.0173
+magnitude,lattice,retrained,magnitude,0.5000,0.5000,3,1.0000,0.0000,0.7649,0.0051,0.9075,0.0065
+magnitude,lattice,retrained,magnitude,0.7500,0.7500,3,1.0000,0.0000,0.8528,0.0252,0.9566,0.0090
+magnitude,lattice,retrained,magnitude,0.9000,0.9000,3,1.0000,0.0000,0.8661,0.0238,0.9529,0.0085
+wanda,lattice,retrained,none,0.0000,0.0000,3,0.9998,0.0001,0.4741,0.0101,0.7591,0.0105
+wanda,lattice,retrained,wanda,0.2500,0.2500,3,0.9999,0.0001,0.5066,0.0283,0.7830,0.0237
+wanda,lattice,retrained,wanda,0.5000,0.5000,3,0.9999,0.0001,0.6070,0.0155,0.8403,0.0188
+wanda,lattice,retrained,wanda,0.7500,0.7500,3,0.9999,0.0001,0.6804,0.0189,0.8784,0.0143
+wanda,lattice,retrained,wanda,0.9000,0.8998,3,1.0000,0.0000,0.7416,0.0413,0.9149,0.0125
+ch-random,lattice,retrained,none,0.0000,0.0000,3,0.9998,0.0001,0.4741,0.0101,0.7591,0.0105
+ch-random,lattice,retrained,ch-random,0.2500,0.1667,3,0.9999,0.0000,0.4759,0.0250,0.7755,0.0245
+ch-random,lattice,retrained,ch-random,0.5000,0.3333,3,0.9998,0.0001,0.4386,0.0242,0.7415,0.0198
+ch-random,lattice,retrained,ch-random,0.7500,0.5000,3,0.9999,0.0000,0.4370,0.0214,0.7216,0.0067
+ch-random,lattice,retrained,ch-random,0.9000,0.6000,3,0.9995,0.0005,0.4366,0.0045,0.6951,0.0173
+ch-magnitude,lattice,retrained,none,0.0000,0.0000,3,0.9998,0.0001,0.4741,0.0101,0.7591,0.0105
+ch-magnitude,lattice,retrained,ch-magnitude,0.2500,0.1667,3,0.9999,0.0000,0.4639,0.0078,0.7793,0.0190
+ch-magnitude,lattice,retrained,ch-magnitude,0.5000,0.3333,3,0.9997,0.0002,0.4840,0.0268,0.7665,0.0172
+ch-magnitude,lattice,retrained,ch-magnitude,0.7500,0.5000,3,0.9998,0.0001,0.4778,0.0193,0.7728,0.0056
+ch-magnitude,lattice,retrained,ch-magnitude,0.9000,0.6000,3,0.9999,0.0001,0.4387,0.0138,0.7480,0.0185
+ch-wanda,lattice,retrained,none,0.0000,0.0000,3,0.9998,0.0001,0.4741,0.0101,0.7591,0.0105
+ch-wanda,lattice,retrained,ch-wanda,0.2500,0.1667,3,1.0000,0.0000,0.4843,0.0057,0.7852,0.0317
+ch-wanda,lattice,retrained,ch-wanda,0.5000,0.3333,3,0.9999,0.0001,0.4724,0.0109,0.7743,0.0046
+ch-wanda,lattice,retrained,ch-wanda,0.7500,0.5000,3,0.9999,0.0000,0.4653,0.0151,0.7581,0.0182
+ch-wanda,lattice,retrained,ch-wanda,0.9000,0.6000,3,0.9998,0.0002,0.4570,0.0069,0.7373,0.0085
+small dense,othello,small,none,0.5000,0.5000,3,0.9950,0.0001,0.7464,0.0043,0.6529,0.0215
+small dense,othello,small,none,0.7500,0.7500,3,0.9944,0.0002,0.7123,0.0037,0.6870,0.0108
+small dense,othello,small,none,0.9000,0.9000,3,0.9944,0.0001,0.6870,0.0085,0.7118,0.0102
+random,othello,retrained,none,0.0000,0.0000,3,0.9949,0.0000,0.7387,0.0083,0.6553,0.0172
+random,othello,retrained,random,0.5000,0.5000,3,0.9922,0.0002,0.7570,0.0092,0.7012,0.0121
+random,othello,retrained,random,0.7500,0.7500,3,0.9641,0.0007,0.8284,0.0112,0.7846,0.0130
+random,othello,retrained,random,0.9000,0.9000,3,0.9366,0.0011,0.8225,0.0044,0.6562,0.0085
+magnitude,othello,retrained,none,0.0000,0.0000,3,0.9949,0.0000,0.7387,0.0083,0.6553,0.0172
+magnitude,othello,retrained,magnitude,0.5000,0.5000,3,0.9960,0.0001,0.7738,0.0099,0.6692,0.0099
+magnitude,othello,retrained,magnitude,0.7500,0.7500,3,0.9967,0.0002,0.7963,0.0122,0.6585,0.0113
+magnitude,othello,retrained,magnitude,0.9000,0.9000,3,0.9966,0.0002,0.7680,0.0133,0.6988,0.0069
+wanda,othello,retrained,none,0.0000,0.0000,3,0.9949,0.0000,0.7387,0.0083,0.6553,0.0172
+wanda,othello,retrained,wanda,0.5000,0.5000,3,0.9956,0.0003,0.7592,0.0161,0.6383,0.0044
+wanda,othello,retrained,wanda,0.7500,0.7500,3,0.9959,0.0001,0.7651,0.0063,0.6720,0.0070
+wanda,othello,retrained,wanda,0.9000,0.8998,3,0.9943,0.0004,0.7376,0.0046,0.7153,0.0055
+ch-random,othello,retrained,none,0.0000,0.0000,3,0.9949,0.0000,0.7387,0.0083,0.6553,0.0172
+ch-random,othello,retrained,ch-random,0.5000,0.3333,3,0.9919,0.0005,0.7177,0.0101,0.6929,0.0060
+ch-random,othello,retrained,ch-random,0.7500,0.5000,3,0.9883,0.0003,0.6858,0.0120,0.7382,0.0349
+ch-random,othello,retrained,ch-random,0.9000,0.6000,3,0.9826,0.0001,0.6489,0.0287,0.7652,0.0162
+ch-magnitude,othello,retrained,none,0.0000,0.0000,3,0.9949,0.0000,0.7387,0.0083,0.6553,0.0172
+ch-magnitude,othello,retrained,ch-magnitude,0.5000,0.3333,3,0.9943,0.0001,0.7534,0.0101,0.6659,0.0188
+ch-magnitude,othello,retrained,ch-magnitude,0.7500,0.5000,3,0.9931,0.0003,0.7291,0.0127,0.6875,0.0060
+ch-magnitude,othello,retrained,ch-magnitude,0.9000,0.6000,3,0.9881,0.0010,0.7063,0.0041,0.7194,0.0256
+ch-wanda,othello,retrained,none,0.0000,0.0000,3,0.9949,0.0000,0.7387,0.0083,0.6553,0.0172
+ch-wanda,othello,retrained,ch-wanda,0.5000,0.3333,3,0.9951,0.0002,0.7722,0.0126,0.6535,0.0103
+ch-wanda,othello,retrained,ch-wanda,0.7500,0.5000,3,0.9945,0.0001,0.7418,0.0020,0.6636,0.0163
+ch-wanda,othello,retrained,ch-wanda,0.9000,0.6000,3,0.9911,0.0004,0.7266,0.0090,0.7040,0.0099
