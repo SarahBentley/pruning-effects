@@ -5,9 +5,9 @@
 x: HellaSwag zero-shot accuracy (acc_norm, full validation set; higher = better); dotted line = chance (0.25).
 y: alignment with dense DINOv3 ViT-7B at the fixed layers, eval set 0.
 Each method's line runs from the dense model (star) through 5% -> 90% sparsity. Random: mean over 3 seeds.
-Split by model size: Qwen3-8B and 14B (main text) and Qwen3-0.6B, 1.7B, 4B (appendix); unstructured and MLP channel.
+Two figures: unstructured pruning, and MLP channel pruning.
 
-Output: figures/pruning_hs_alignment_{large,small}[_channel]_<metric>.{png,pdf}
+Output: figures/pruning_hs_alignment[_channel]_<metric>.{png,pdf}
 """
 import argparse
 import glob
@@ -41,15 +41,12 @@ dense_acc = hs[hs.method == "none"].set_index("model").acc
 p1 = pd.read_csv("results/prh_cross.csv")
 dense = p1[(p1.metric == MET) & (p1.model_y == "dinov3-vit7b16")].set_index("model_x")
 
-GROUPS = {"large": ["qwen3-8b", "qwen3-14b"], "small": ["qwen3-0.6b", "qwen3-1.7b", "qwen3-4b"]}
-
-
-def figure(ch, tag):
+def figure(ch):
     pre = "ch-" if ch else ""
-    models = GROUPS[tag]
-    fig, axes = plt.subplots(1, len(models), figsize=(2.6 * len(models) + 0.6, 3.2), sharey=True, squeeze=False,
-                             layout="constrained")
-    for ax, m in zip(axes.flat, models):
+    # 2 x 3 grid; the sixth cell holds the legend
+    fig, grid = plt.subplots(2, 3, figsize=(7, 5.2), sharey=True, sharex=True, layout="constrained")
+    axes, leg_ax = grid.flat[:len(MODELS)], grid.flat[len(MODELS)]
+    for ax, m in zip(axes, MODELS):
         x0, y0 = 1 - dense_acc[m], dense.score[m]
         for meth, (lab, col) in BASE.items():
             k = pre + meth
@@ -65,16 +62,18 @@ def figure(ch, tag):
         ax.set_xticks([0.25, 0.4, 0.6, 0.8])
         ax.set_title(NICE[m], fontsize=9.5, color=INK)
         ax.grid(color=GRID, lw=0.8)
-        ax.set_xlabel("HellaSwag accuracy (zero-shot)")
-    axes[0, 0].set_ylabel(f"alignment ({MNAME})")
+    axes[2].tick_params(labelbottom=True)  # no panel below Qwen3-4B
     h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=("channel " + l) if ch else l) for l, c in BASE.values()]
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense"),
           Line2D([], [], color=MUTED, lw=1, ls=":", label="chance (0.25)")]
-    fig.legend(handles=h, loc="outside lower center", ncol=3 if len(models) == 2 else 5, frameon=False, fontsize=8.5)
+    fig.supxlabel("HellaSwag accuracy (zero-shot)", fontsize=9.5)
+    fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
+    leg_ax.axis("off")
+    leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
     fig.suptitle("Pruned Language Model Alignment vs HellaSwag Accuracy" + (" (MLP Channel Pruning)" if ch else "")
                  + "\nalignment with dense vision model (DINOv3-7B)", fontsize=11)
     os.makedirs(args.out, exist_ok=True)
-    name = f"{args.out}/pruning_hs_alignment_{tag}{'_channel' if ch else ''}_{MET}.png"
+    name = f"{args.out}/pruning_hs_alignment{'_channel' if ch else ''}_{MET}.png"
     for ext in ("png", "pdf"):
         fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -82,5 +81,4 @@ def figure(ch, tag):
 
 
 for ch in (False, True):
-    for tag in GROUPS:
-        figure(ch, tag)
+    figure(ch)

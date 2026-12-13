@@ -171,11 +171,7 @@ accuracy for DINOv3). `plot_dualaxis.py`.
 
 ### Alignment vs. HellaSwag accuracy (Qwen3)
 
-x = HellaSwag zero-shot accuracy (full validation set, `acc_norm`; chance 0.25); y = alignment with dense ViT-7B;
-colour = pruning method; each line runs from the dense model (star) through 5% → 90% sparsity. Shown here for
-Qwen3-8B and 14B; Qwen3-0.6B, 1.7B and 4B are in Appendix A4. `plot_hs_alignment.py`.
-
-![Qwen3-8B and 14B, unstructured: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_large_mutual_knn.png)
+HellaSwag: zero-shot, full validation set, `acc_norm`. Figure (alignment vs. HellaSwag accuracy, all sizes): Appendix A4.
 
 **Table H1. HellaSwag accuracy (acc_norm, %).** Chance 25%.
 
@@ -195,9 +191,7 @@ Qwen3-8B and 14B; Qwen3-0.6B, 1.7B and 4B are in Appendix A4. `plot_hs_alignment
 
 ### Alignment vs. ImageNet accuracy (DINOv3)
 
-The vision counterpart: x = ImageNet k-NN top-1 accuracy, y = alignment with dense Qwen3-14B; colour = method. `plot_acc_alignment.py`.
-
-![DINOv3, unstructured: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_mutual_knn.png)
+Figure (alignment vs. ImageNet k-NN top-1 accuracy, all sizes): Appendix A4.
 
 - **For vision models, alignment follows accuracy closely, whatever the method** (r = 0.98 over all 390 pruned
   DINOv3 configs; the methods lie on one curve in most panels).
@@ -318,9 +312,14 @@ included; alignment below the axis break is compressed 4×.
 
 ![Recovery, total-matched: perplexity](../../figures/recover_total_ppl.png)
 
-**A4. Alignment vs. HellaSwag accuracy, smaller Qwen3 models** (as in the main text, for Qwen3-0.6B, 1.7B, 4B).
+**A4. Alignment vs. task performance, all model sizes.** One panel per size; y = alignment with the dense partner
+(ViT-7B for Qwen3, Qwen3-14B for DINOv3); x = HellaSwag zero-shot accuracy (chance 0.25) or ImageNet k-NN top-1
+accuracy; colour = pruning method; each line runs from the dense model (star) through 5% → 90% sparsity. Random: mean
+over 3 seeds. `plot_hs_alignment.py`, `plot_acc_alignment.py`.
 
-![Qwen3-0.6B to 4B, unstructured: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_small_mutual_knn.png)
+![Qwen3, unstructured: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_mutual_knn.png)
+
+![DINOv3, unstructured: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_mutual_knn.png)
 
 **A5. MLP channel pruning figures.** x = block-weight sparsity (sparsity figure) or channel fraction c.
 
@@ -330,9 +329,7 @@ included; alignment below the axis break is compressed 4×.
 
 ![DINOv3, channel: alignment and ImageNet accuracy vs. channel fraction](../../figures/pruning_dualaxis_vit_channel_mutual_knn.png)
 
-![Qwen3-8B and 14B, MLP channel: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_large_channel_mutual_knn.png)
-
-![Qwen3-0.6B to 4B, MLP channel: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_small_channel_mutual_knn.png)
+![Qwen3, MLP channel: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_channel_mutual_knn.png)
 
 ![DINOv3, MLP channel: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_channel_mutual_knn.png)
 
@@ -348,9 +345,7 @@ included; alignment below the axis break is compressed 4×.
 
 ![DINOv3, unstructured (CKA)](../../figures/pruning_dualaxis_vit_cka.png)
 
-![Qwen3-8B and 14B, alignment vs. HellaSwag accuracy (CKA)](../../figures/pruning_hs_alignment_large_cka.png)
-
-![Qwen3-0.6B to 4B, alignment vs. HellaSwag accuracy (CKA)](../../figures/pruning_hs_alignment_small_cka.png)
+![Qwen3, alignment vs. HellaSwag accuracy (CKA)](../../figures/pruning_hs_alignment_cka.png)
 
 ![DINOv3, alignment vs. ImageNet accuracy (CKA)](../../figures/pruning_acc_alignment_cka.png)
 
