@@ -67,8 +67,8 @@ def figure(ch):
         ax.set_xlabel("ImageNet k-NN top-1 accuracy")
     fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
     fig.legend(handles=h, loc="outside lower center", ncol=4, frameon=False, fontsize=8.5)
-    fig.suptitle("Pruned Vision Model Alignment vs ImageNet Accuracy" + (" (MLP Channel Pruning)" if ch else "")
-                 + "\nalignment with dense language model (Qwen3-14B)", fontsize=11)
+    fig.suptitle("Representational Alignment vs Model Performance" + (" (MLP Channel Pruning)" if ch else ""),
+                 fontsize=11)
     name = f"{args.out}/pruning_acc_alignment{'_channel' if ch else ''}_{MET}.png"
     for ext in ("png", "pdf"):
         fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")

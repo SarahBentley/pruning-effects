@@ -70,8 +70,8 @@ def figure(ch):
     fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
     leg_ax.axis("off")
     leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
-    fig.suptitle("Pruned Language Model Alignment vs HellaSwag Accuracy" + (" (MLP Channel Pruning)" if ch else "")
-                 + "\nalignment with dense vision model (DINOv3-7B)", fontsize=11)
+    fig.suptitle("Representational Alignment vs Model Performance" + (" (MLP Channel Pruning)" if ch else ""),
+                 fontsize=11)
     os.makedirs(args.out, exist_ok=True)
     name = f"{args.out}/pruning_hs_alignment{'_channel' if ch else ''}_{MET}.png"
     for ext in ("png", "pdf"):
