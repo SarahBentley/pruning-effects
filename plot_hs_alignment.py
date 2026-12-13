@@ -1,17 +1,15 @@
-"""Alignment vs. HellaSwag accuracy for pruned Qwen3, one panel per model size, coloured by pruning method.
-Same layout as plot_ppl_alignment.py (2 x 3 grid, 7 in wide), with HellaSwag in place of perplexity.
+"""Alignment vs. HellaSwag accuracy for pruned Qwen3, one panel per model size.
 
     python plot_hs_alignment.py [--metric mutual_knn|cka]
 
-x: HellaSwag error, 1 - zero-shot accuracy (acc_norm, full validation set; higher = worse); dotted line = chance (0.75).
+x: HellaSwag zero-shot accuracy (acc_norm, full validation set; higher = better); dotted line = chance (0.25).
 y: alignment with dense DINOv3 ViT-7B at the fixed layers, eval set 0.
-Each method's configs are joined in order of sparsity (5 -> 90%), starting from the dense model (black star).
+Points are coloured by sparsity (one scale for every method: light = 5%, dark = 90%); the method is shown by marker
+shape and line style. Each method's configs are joined in order of sparsity, starting from the dense model (star).
 Random: mean over 3 seeds of alignment and of accuracy.
-Two figures: unstructured pruning, and MLP channel pruning (x-axis order = channel fraction c).
+Two figures: unstructured pruning, and MLP channel pruning (colour = channel fraction c).
 
 Output: figures/pruning_hs_alignment[_channel]_<metric>.{png,pdf}
-Also a "by sparsity" version: x = HellaSwag accuracy (higher = better; chance 0.25), points coloured by sparsity
-(light = 5%, dark = 90%; method = marker shape): figures/pruning_hs_alignment_bysparsity[_channel]_<metric>.{png,pdf}
 """
 import argparse
 import glob
@@ -48,45 +46,6 @@ p1 = pd.read_csv("results/prh_cross.csv")
 dense = p1[(p1.metric == MET) & (p1.model_y == "dinov3-vit7b16")].set_index("model_x")
 
 def figure(ch):
-    pre, kind = ("ch-", "MLP channel pruning") if ch else ("", "unstructured pruning")
-    # 2 x 3 grid sized for a page (7 in wide, printed at 100%); the sixth cell holds the legend
-    fig, grid = plt.subplots(2, 3, figsize=(7, 5.2), sharey=True, layout="constrained")
-    axes, leg_ax = grid.flat[:len(MODELS)], grid.flat[len(MODELS)]
-    for i, (ax, m) in enumerate(zip(axes, MODELS)):
-        x0, y0 = dense_acc[m], dense.score[m]
-        for meth, (lab, col) in BASE.items():
-            k = pre + meth
-            if (m, k) not in g.index.droplevel(2):
-                continue
-            e = g.loc[(m, k)].sort_index()
-            x, y = np.r_[x0, e.acc.values], np.r_[y0, e["align"].values]
-            ax.plot(x, y, color=col, lw=1.4, alpha=0.9, zorder=2)
-            ax.scatter(x[1:], y[1:], s=22, zorder=3, color=col)
-        ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
-        ax.axvline(0.75, color=MUTED, lw=1, ls=":", zorder=1)
-        ax.set_xlim(0.15, 0.8)
-        ax.set_xticks([0.2, 0.4, 0.6, 0.75])
-        ax.set_title(NICE[m], fontsize=9.5, color=INK)
-        ax.grid(color=GRID, lw=0.8)
-    lab = {k: (("channel " + v[0]) if ch else v[0], v[1]) for k, v in BASE.items()}
-    h = [Line2D([], [], color=c, lw=1.4, marker="o", ms=5, label=l) for l, c in lab.values()]
-    h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense"),
-          Line2D([], [], color=MUTED, lw=1, ls=":", label="chance (0.75)")]
-    fig.supxlabel("HellaSwag error (1 − zero-shot accuracy)", fontsize=9.5)
-    fig.supylabel(f"alignment ({MNAME})", fontsize=9.5)
-    leg_ax.axis("off")
-    leg_ax.legend(handles=h, loc="center", frameon=False, fontsize=8.5, title="pruning method", title_fontsize=9)
-    fig.suptitle("Pruned Language Model Alignment vs HellaSwag Error" + (" (MLP Channel Pruning)" if ch else "") + "\nalignment with dense vision model (DINOv3-7B)",
-                 fontsize=11)
-    os.makedirs(args.out, exist_ok=True)
-    name = f"{args.out}/pruning_hs_alignment{'_channel' if ch else ''}_{MET}.png"
-    for ext in ("png", "pdf"):
-        fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
-    plt.close(fig)
-    print("saved", name)
-
-
-def figure_bysparsity(ch):
     pre = "ch-" if ch else ""
     fig, grid = plt.subplots(2, 3, figsize=(7, 5.2), sharey=True, sharex=True, layout="constrained")
     axes, leg_ax = grid.flat[:len(MODELS)], grid.flat[len(MODELS)]
@@ -121,7 +80,7 @@ def figure_bysparsity(ch):
                   fontsize=7.5, title="channel\nfraction" if ch else "sparsity", title_fontsize=8, handletextpad=0.2)
     fig.suptitle("Pruned Language Model Alignment vs HellaSwag Accuracy" + (" (MLP Channel Pruning)" if ch else "")
                  + "\nalignment with dense vision model (DINOv3-7B)", fontsize=11)
-    name = f"{args.out}/pruning_hs_alignment_bysparsity{'_channel' if ch else ''}_{MET}.png"
+    name = f"{args.out}/pruning_hs_alignment{'_channel' if ch else ''}_{MET}.png"
     for ext in ("png", "pdf"):
         fig.savefig(name[:-3] + ext, dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -130,4 +89,3 @@ def figure_bysparsity(ch):
 
 for ch in (False, True):
     figure(ch)
-    figure_bysparsity(ch)

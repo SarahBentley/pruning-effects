@@ -170,13 +170,15 @@ axis): performance degradation (WikiText-2 perplexity, log, for Qwen3; ImageNet 
 
 ### Alignment vs. perplexity and HellaSwag (Qwen3)
 
-x = performance degradation (perplexity, or HellaSwag error = 1 − accuracy; chance 0.75); y = alignment with dense
-ViT-7B. One panel per size, colour = method; each line runs from the dense model (star) through 5% → 90% sparsity.
-HellaSwag: zero-shot, full validation set, `acc_norm` (`eval_lm.py`). `plot_ppl_alignment.py`, `plot_hs_alignment.py`.
+y = alignment with dense ViT-7B; one panel per model size; each line runs from the dense model (star) through
+5% → 90% sparsity. Perplexity figure: x = WikiText-2 perplexity (log), colour = method (`plot_ppl_alignment.py`).
+HellaSwag figure: x = zero-shot accuracy (full validation set, `acc_norm`; chance 0.25), points coloured by sparsity
+(light = 5%, dark = 90%; the same scale for every method), method shown by marker and line style
+(`plot_hs_alignment.py`).
 
 ![Qwen3, unstructured: alignment vs. perplexity](../../figures/pruning_ppl_alignment_mutual_knn.png)
 
-![Qwen3, unstructured: alignment vs. HellaSwag error](../../figures/pruning_hs_alignment_mutual_knn.png)
+![Qwen3, unstructured: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_mutual_knn.png)
 
 **Table H1. HellaSwag accuracy (acc_norm, %).** Chance 25%.
 
@@ -194,11 +196,12 @@ HellaSwag: zero-shot, full validation set, `acc_norm` (`eval_lm.py`). `plot_ppl_
 - **The gap grows with model size**; on Qwen3-0.6B the methods lie close to one curve.
 - **Wanda-C4 keeps HellaSwag best** (50%: 5.5–8.4 points below dense on 4B–14B, vs. 21–40 for magnitude).
 
-### Alignment vs. ImageNet error (DINOv3)
+### Alignment vs. ImageNet accuracy (DINOv3)
 
-The vision counterpart: x = ImageNet error (1 − k-NN top-1), y = alignment with dense Qwen3-14B. `plot_acc_alignment.py`.
+The vision counterpart: x = ImageNet k-NN top-1 accuracy, y = alignment with dense Qwen3-14B; points coloured by
+sparsity as above. `plot_acc_alignment.py`.
 
-![DINOv3, unstructured: alignment vs. ImageNet error](../../figures/pruning_acc_alignment_mutual_knn.png)
+![DINOv3, unstructured: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_mutual_knn.png)
 
 - **For vision models, alignment follows accuracy closely, whatever the method** (r = 0.98 over all 390 pruned
   DINOv3 configs; the methods lie on one curve in most panels).
@@ -328,9 +331,9 @@ included; alignment below the axis break is compressed 4×.
 
 ![Qwen3, MLP channel: alignment vs. perplexity](../../figures/pruning_ppl_alignment_channel_mutual_knn.png)
 
-![Qwen3, MLP channel: alignment vs. HellaSwag error](../../figures/pruning_hs_alignment_channel_mutual_knn.png)
+![Qwen3, MLP channel: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_channel_mutual_knn.png)
 
-![DINOv3, MLP channel: alignment vs. ImageNet error](../../figures/pruning_acc_alignment_channel_mutual_knn.png)
+![DINOv3, MLP channel: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_channel_mutual_knn.png)
 
 **A5. CKA versions** of the main figures.
 
@@ -346,9 +349,9 @@ included; alignment below the axis break is compressed 4×.
 
 ![Qwen3, alignment vs. perplexity (CKA)](../../figures/pruning_ppl_alignment_cka.png)
 
-![Qwen3, alignment vs. HellaSwag error (CKA)](../../figures/pruning_hs_alignment_cka.png)
+![Qwen3, alignment vs. HellaSwag accuracy (CKA)](../../figures/pruning_hs_alignment_cka.png)
 
-![DINOv3, alignment vs. ImageNet error (CKA)](../../figures/pruning_acc_alignment_cka.png)
+![DINOv3, alignment vs. ImageNet accuracy (CKA)](../../figures/pruning_acc_alignment_cka.png)
 
 ![Recovery, prunable-matched (CKA)](../../figures/recover_prunable_cka.png)
 
