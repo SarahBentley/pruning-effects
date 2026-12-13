@@ -27,9 +27,8 @@ figures() {
   for m in mutual_knn cka; do
     $PY plot_pruning_sizes.py --metric $m > /dev/null   # sparsity grids, Pareto frontiers, capability
     $PY plot_dualaxis.py --metric $m                    # alignment and performance vs. sparsity
-    $PY plot_ppl_alignment.py --metric $m               # alignment vs. perplexity (Qwen3)
-    $PY plot_hs_alignment.py --metric $m                # alignment vs. HellaSwag error (Qwen3)
-    $PY plot_acc_alignment.py --metric $m               # alignment vs. ImageNet error (DINOv3)
+    $PY plot_hs_alignment.py --metric $m                # alignment vs. HellaSwag accuracy (Qwen3)
+    $PY plot_acc_alignment.py --metric $m               # alignment vs. ImageNet accuracy (DINOv3)
     $PY plot_recover.py --metric $m                     # recovery by continued pretraining
   done
   step "done: figures/ (png + pdf); derived tables in results/"

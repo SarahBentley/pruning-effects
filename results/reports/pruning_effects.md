@@ -158,25 +158,22 @@ and ≥ 11M, half of ViT-S (DINOv3). Wanda and all-configs versions: Appendix.
 ### Alignment vs. performance as you prune
 
 One panel per model size; x = sparsity. Blue (left axis): alignment with the headline dense partner. Orange (right
-axis): performance degradation (WikiText-2 perplexity, log, for Qwen3; ImageNet error for DINOv3). `plot_dualaxis.py`.
+axis): task performance, up = better (WikiText-2 perplexity on an inverted log axis for Qwen3; ImageNet k-NN top-1
+accuracy for DINOv3). `plot_dualaxis.py`.
 
 ![Qwen3, unstructured: alignment and perplexity vs. sparsity](../../figures/pruning_dualaxis_llm_mutual_knn.png)
 
-![DINOv3, unstructured: alignment and ImageNet error vs. sparsity](../../figures/pruning_dualaxis_vit_mutual_knn.png)
+![DINOv3, unstructured: alignment and ImageNet accuracy vs. sparsity](../../figures/pruning_dualaxis_vit_mutual_knn.png)
 
 - **DINOv3: alignment and ImageNet accuracy collapse together** for every size and method.
 - **Qwen3, magnitude: language modelling breaks first** (Qwen3-14B at 50%: perplexity 303 with alignment 0.158).
 - **Qwen3, Wanda-C4 and channel pruning: alignment drops first**, while perplexity barely moves.
 
-### Alignment vs. perplexity and HellaSwag (Qwen3)
+### Alignment vs. HellaSwag accuracy (Qwen3)
 
-y = alignment with dense ViT-7B; one panel per model size; each line runs from the dense model (star) through
-5% → 90% sparsity. Perplexity figure: x = WikiText-2 perplexity (log), colour = method (`plot_ppl_alignment.py`).
-HellaSwag figure: x = zero-shot accuracy (full validation set, `acc_norm`; chance 0.25), points coloured by sparsity
-(light = 5%, dark = 90%; the same scale for every method), method shown by marker and line style
-(`plot_hs_alignment.py`).
-
-![Qwen3, unstructured: alignment vs. perplexity](../../figures/pruning_ppl_alignment_mutual_knn.png)
+x = HellaSwag zero-shot accuracy (full validation set, `acc_norm`; chance 0.25); y = alignment with dense ViT-7B; one
+panel per model size. Colour = pruning method; each method's points are shaded within its colour by sparsity
+(light = 5%, dark = 90%), and each line runs from the dense model (star) in order of sparsity. `plot_hs_alignment.py`.
 
 ![Qwen3, unstructured: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_mutual_knn.png)
 
@@ -198,8 +195,7 @@ HellaSwag figure: x = zero-shot accuracy (full validation set, `acc_norm`; chanc
 
 ### Alignment vs. ImageNet accuracy (DINOv3)
 
-The vision counterpart: x = ImageNet k-NN top-1 accuracy, y = alignment with dense Qwen3-14B; points coloured by
-sparsity as above. `plot_acc_alignment.py`.
+The vision counterpart: x = ImageNet k-NN top-1 accuracy, y = alignment with dense Qwen3-14B; colour and shading as above. `plot_acc_alignment.py`.
 
 ![DINOv3, unstructured: alignment vs. ImageNet accuracy](../../figures/pruning_acc_alignment_mutual_knn.png)
 
@@ -327,9 +323,7 @@ included; alignment below the axis break is compressed 4×.
 
 ![Qwen3, channel: alignment and perplexity vs. channel fraction](../../figures/pruning_dualaxis_llm_channel_mutual_knn.png)
 
-![DINOv3, channel: alignment and ImageNet error vs. channel fraction](../../figures/pruning_dualaxis_vit_channel_mutual_knn.png)
-
-![Qwen3, MLP channel: alignment vs. perplexity](../../figures/pruning_ppl_alignment_channel_mutual_knn.png)
+![DINOv3, channel: alignment and ImageNet accuracy vs. channel fraction](../../figures/pruning_dualaxis_vit_channel_mutual_knn.png)
 
 ![Qwen3, MLP channel: alignment vs. HellaSwag accuracy](../../figures/pruning_hs_alignment_channel_mutual_knn.png)
 
@@ -346,8 +340,6 @@ included; alignment below the axis break is compressed 4×.
 ![Qwen3, unstructured (CKA)](../../figures/pruning_dualaxis_llm_cka.png)
 
 ![DINOv3, unstructured (CKA)](../../figures/pruning_dualaxis_vit_cka.png)
-
-![Qwen3, alignment vs. perplexity (CKA)](../../figures/pruning_ppl_alignment_cka.png)
 
 ![Qwen3, alignment vs. HellaSwag accuracy (CKA)](../../figures/pruning_hs_alignment_cka.png)
 

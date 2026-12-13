@@ -4,8 +4,8 @@
 
 x: HellaSwag zero-shot accuracy (acc_norm, full validation set; higher = better); dotted line = chance (0.25).
 y: alignment with dense DINOv3 ViT-7B at the fixed layers, eval set 0.
-Points are coloured by sparsity (one scale for every method: light = 5%, dark = 90%); the method is shown by marker
-shape and line style. Each method's configs are joined in order of sparsity, starting from the dense model (star).
+Colour = pruning method; each method's points are shaded within its colour by sparsity (light = 5%, dark = 90%);
+marker shape also marks the method. Each method's configs are joined in order of sparsity, starting from the dense model (star).
 Random: mean over 3 seeds of alignment and of accuracy.
 Two figures: unstructured pruning, and MLP channel pruning (colour = channel fraction c).
 
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-from plot_shade import method_handles, shade, sparsity_handles, style
+from plot_shade import marker, method_handles, shade, sparsity_handles
 
 p = argparse.ArgumentParser()
 p.add_argument("--metric", default="mutual_knn", choices=["mutual_knn", "cka"])
@@ -31,7 +31,7 @@ MNAME = {"mutual_knn": "mutual k-NN", "cka": "CKA"}[MET]
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 MODELS = ["qwen3-0.6b", "qwen3-1.7b", "qwen3-4b", "qwen3-8b", "qwen3-14b"]
 NICE = dict(zip(MODELS, ["Qwen3-0.6B", "Qwen3-1.7B", "Qwen3-4B", "Qwen3-8B", "Qwen3-14B"]))
-BASE = {"magnitude": ("magnitude", "#0077BB"), "wanda-c4": ("Wanda-C4", "#EE7733"), "random": ("random", "#CC3311")}
+BASE = {"magnitude": ("magnitude", "#0077BB"), "wanda-c4": ("Wanda-C4", "#EE7733"), "random": ("random", "#009988")}
 plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False})
 
@@ -57,9 +57,8 @@ def figure(ch):
                 continue
             e = g.loc[(m, k)].sort_index()
             x, y = np.r_[x0, 1 - e.acc.values], np.r_[y0, e["align"].values]
-            mk, ls = style(k)
-            ax.plot(x, y, color="#8a8a8a", lw=0.9, ls=ls, zorder=2)
-            ax.scatter(x[1:], y[1:], s=30, marker=mk, zorder=3, c=[shade(sp) for sp in e.index],
+            ax.plot(x, y, color=col, lw=1.0, alpha=0.55, zorder=2)
+            ax.scatter(x[1:], y[1:], s=32, marker=marker(k), zorder=3, c=[shade(col, sp) for sp in e.index],
                        edgecolors="white", linewidths=0.5)
         ax.scatter([x0], [y0], marker="*", s=150, color=INK, zorder=5)
         ax.axvline(0.25, color=MUTED, lw=1, ls=":", zorder=1)
@@ -67,7 +66,7 @@ def figure(ch):
         ax.set_xticks([0.25, 0.4, 0.6, 0.8])
         ax.set_title(NICE[m], fontsize=9.5, color=INK)
         ax.grid(color=GRID, lw=0.8)
-    h = method_handles({k: ("channel " + v[0]) if ch else v[0] for k, v in BASE.items()})
+    h = method_handles({k: (("channel " + v[0]) if ch else v[0], v[1]) for k, v in BASE.items()})
     h += [Line2D([], [], ls="none", marker="*", ms=11, color=INK, label="dense"),
           Line2D([], [], color=MUTED, lw=1, ls=":", label="chance (0.25)")]
     fig.supxlabel("HellaSwag accuracy (zero-shot)", fontsize=9.5)
@@ -77,7 +76,7 @@ def figure(ch):
                        title="pruning method", title_fontsize=8)
     leg_ax.add_artist(l1)
     leg_ax.legend(handles=sparsity_handles(ch), loc="upper left", bbox_to_anchor=(0.62, 1.02), frameon=False,
-                  fontsize=7.5, title="channel\nfraction" if ch else "sparsity", title_fontsize=8, handletextpad=0.2)
+                  fontsize=7.5, title="channel fraction\n(light → dark)" if ch else "sparsity\n(light → dark)", title_fontsize=8, handletextpad=0.2)
     fig.suptitle("Pruned Language Model Alignment vs HellaSwag Accuracy" + (" (MLP Channel Pruning)" if ch else "")
                  + "\nalignment with dense vision model (DINOv3-7B)", fontsize=11)
     name = f"{args.out}/pruning_hs_alignment{'_channel' if ch else ''}_{MET}.png"
