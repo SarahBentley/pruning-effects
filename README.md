@@ -1,109 +1,102 @@
-# Pruning and the Platonic Representation Hypothesis
+# Pruning and representational alignment
 
-Does pruning a model preserve its cross-modal representational alignment, the convergence between language and
-vision models described by the Platonic Representation Hypothesis (PRH; Huh et al., 2024)?
+Code and results for the representational-alignment part of the 6.5940 project *Effects of Pruning on Model
+Representations* (branch `rachel-alignment`).
 
-This branch (`rachel-alignment`) holds the representational-alignment part of the 6.5940 project
-*Effects of Pruning on Model Representations*. It has two parts:
+- **PRH replication.** Cross-modal alignment of dense Qwen3 (0.6B–14B) and DINOv3 (ViT-S to ViT-7B) models, following
+  Huh et al. (2024). Report: [`results/reports/prh_replication.md`](results/reports/prh_replication.md)
+- **Pruning effects.** Alignment of pruned models (magnitude, Wanda, random; unstructured and MLP channel) with the
+  dense model of the other modality, next to task performance, and recovery by continued pretraining. Report:
+  [`results/reports/pruning_effects.md`](results/reports/pruning_effects.md)
 
-1. **PRH replication.** Replicates Huh et al. (2024), Fig. 3, with modern dense models: Qwen3 (5 sizes, 0.6B–14B)
-   and DINOv3 (6 sizes, ViT-S to ViT-7B). Alignment is mutual k-NN (k = 10) and linear CKA on the WIT image–caption
-   pairs of the original paper. → [`results/reports/prh_replication.md`](results/reports/prh_replication.md)
-2. **Pruning effects on the PRH.** Prunes every model (magnitude, Wanda, random; unstructured and MLP-channel; 5–90%
-   sparsity), and measures the alignment of each pruned model with the dense model of the other modality next to its
-   task performance (WikiText-2 perplexity, HellaSwag, ImageNet k-NN). A follow-up asks whether continued
-   pretraining lets a pruned model recover its alignment. →
-   [`results/reports/pruning_effects.md`](results/reports/pruning_effects.md)
-
-## Main results
-
-- **The PRH replicates.** Alignment with DINOv3 ViT-7B rises with language-model quality: mutual k-NN 0.123 for
-  Qwen3-0.6B to 0.161 for Qwen3-14B. It also rises with vision-model size (except ViT-H+, which aligns below ViT-L), and the trend holds on COCO-5k.
-- **Alignment survives moderate pruning.** Up to 50% unstructured sparsity, magnitude and Wanda change alignment by
-  at most 0.009 (Qwen3-14B) and 0.002 (ViT-7B). Vision models hold out longer than language models.
-- **Alignment can come apart from task performance.** Magnitude pruning of Qwen3-14B to 50% raises perplexity from
-  6.4 to 303 but leaves alignment unchanged. That model is still better aligned than the dense Qwen3-0.6B.
-- **Pruning does not beat scaling down.** The Pareto frontier of alignment vs. parameter count with pruned models
-  matches the dense frontier within noise; it does not move past it. Pruned below half its size, a large model is
-  worse aligned than a dense model of the same size.
-- **Recovery is partial.** Qwen3-1.7B pruned to Qwen3-0.6B's size and retrained on 1B tokens gets back to the
-  original 0.6B's alignment (0.126 vs. 0.123) but stays well below the 1.7B it came from (0.145).
-
-<p align="center">
-  <img src="figures/prh_vs_vit7b.png" width="720"><br>
-  <em>PRH replication: alignment of each dense Qwen3 with DINOv3 ViT-7B vs. language-model quality.</em>
-</p>
-<p align="center">
-  <img src="figures/pruning_sparsity_combined_mutual_knn.png" width="720"><br>
-  <em>Pruning effects: alignment vs. sparsity for pruned Qwen3 (top) and pruned DINOv3 (bottom).</em>
-</p>
-
-## Quick start: reproduce the figures
-
-All results are committed as CSVs (`results/`), so the figures can be rebuilt on any machine without a GPU:
+## Setup
 
 ```bash
 conda create -n pruning-rep python=3.11 -y && conda activate pruning-rep
 pip install -r requirements.txt
-bash reproduce.sh            # rebuilds every figure in figures/ (png + pdf), ~3 min on a CPU
-bash reproduce.sh test       # unit tests: alignment metrics and the pruning library (~5 min)
 ```
 
-## Rerun every experiment
+`requirements.txt` lists the exact versions used, in comments.
+
+## Rebuild the figures (CPU only)
+
+All results are committed in `results/`, so the figures can be rebuilt without a GPU or any model downloads:
 
 ```bash
-hf auth login                # DINOv3 is gated: request access on its Hugging Face page first
-bash reproduce.sh experiments [extra sbatch args, e.g. -p <partition>]
+bash reproduce.sh         # every figure in figures/ (png + pdf), ~3 min
+bash reproduce.sh test    # unit tests, ~5 min
 ```
 
-This one command runs the whole pipeline on a Slurm cluster and then rebuilds the figures. It submits the jobs,
-waits for them, and goes on to the next step:
+Set `PYTHON=/path/to/python` if `python` is not the environment above.
 
-| step | what runs | script |
+| figures | script |
+|---|---|
+| `prh_*` | `plot_prh.py`, `plot_prh_vit7b.py` |
+| `pruning_sparsity_combined*`, `pruning_frontier_*` | `plot_pruning_sizes.py` |
+| `pruning_dualaxis_*` | `plot_dualaxis.py` |
+| `pruning_hs_alignment_*` | `plot_hs_alignment.py` |
+| `pruning_acc_alignment_*` | `plot_acc_alignment.py` |
+| `pruning_coco5k_*` | `plot_coco.py` |
+| `recover_*` | `plot_recover.py` |
+
+Alignment figures are made for both metrics (`_mutual_knn`, `_cka`).
+
+## Rerun the experiments (Slurm, GPU)
+
+Before running:
+
+1. **Hugging Face access.** Run `hf auth login`. DINOv3 models and `ILSVRC/imagenet-1k` are gated, so request access
+   on their Hugging Face pages first.
+2. **COCO-5k.** Download
+   [`nlphuji/mscoco_2014_5k_test_image_text_retrieval`](https://huggingface.co/datasets/nlphuji/mscoco_2014_5k_test_image_text_retrieval)
+   and set `COCO5K_DIR` in `calib.py` to its location.
+3. **Cluster settings.** The job scripts were written for MIT Engaging. Change the `#SBATCH -p` partition lines and
+   `HF_HOME` (default `~/orcd/pool/hf`) if needed.
+
+Then:
+
+```bash
+bash reproduce.sh experiments [sbatch args, e.g. -p <partition>]
+```
+
+This submits each step, waits for it to finish, and then rebuilds the figures. It runs for days, so start it in
+`tmux` or `screen`. Finished work is skipped, so the command can be rerun after an interruption. Each step can also
+be run on its own:
+
+| step | what it does | script |
 |---|---|---|
-| 1 | PRH replication: dense features + WikiText-2 for 11 models, all pairwise alignments, dense ImageNet k-NN, dense features on eval sets 1, 2 and COCO-5k | `slurm/prh.sh` |
-| 2 | pruning sweep: 82 configs × 11 models (features, perplexity, ImageNet k-NN, alignment), eval sets 1/2 and COCO-5k for the headline models, HellaSwag for every Qwen3 config | `slurm/manage.py` |
-| 3 | extra alignment rows (embeddings-only baseline, k = 5/20) and bootstrap error bars | `slurm/pruning_extras.sbatch`, `slurm/bootstrap.sbatch` |
-| 4 | recovery: tokenize FineWeb-Edu, 8 retraining runs to 100M tokens, 3 continued to 1B | `slurm/recover.sh` |
+| 0 | parameter counts | `param_counts.py` |
+| 1 | dense features, WikiText-2 and ImageNet k-NN for all 11 models; all pairwise alignments | `slurm/prh.sh` |
+| 2 | pruning sweep: features, perplexity, ImageNet k-NN, HellaSwag and alignment for every config | `slurm/manage.py` (`--dry` shows what is left) |
+| 3 | embeddings-only baseline, k = 5/20, bootstrap standard errors | `slurm/pruning_extras.sbatch`, `slurm/bootstrap.sbatch` |
+| 4 | recovery: tokenize FineWeb-Edu, continued pretraining runs | `slurm/recover.sh` |
 | 5 | figures | `reproduce.sh figures` |
 
-Notes:
-- **Compute.** Several GPU-days in total, most of it step 2. The largest models (Qwen3-14B, ViT-7B) need an 80 GB
-  GPU.
-- **Long-running.** The command waits on the queue, so start it inside `tmux`/`screen` on a login node.
-- **Resumable.** Finished work is skipped, so rerunning the command after an interruption picks up where it stopped.
-- **Cluster-specific settings.** The job scripts were written for MIT Engaging. The partition names in the
-  `#SBATCH -p` lines, and `HF_HOME` (default `~/orcd/pool/hf`), may need changing for another cluster.
-- **Single steps.** Each step can also be run on its own with the script in the table. For example,
-  `python slurm/manage.py --dry` reports what the pruning sweep still has to do.
+Most of the compute is step 2. Qwen3-14B and ViT-7B need an 80 GB GPU.
 
-## Repository layout
+Features (`features*/`), tokenized data (`data/`), checkpoints and logs are not committed. The experiment steps
+recreate them.
 
-| path | contents |
+## Code
+
+| file | purpose |
 |---|---|
-| `metrics.py` | mutual k-NN, CKA, outlier clamping, max over layer pairs. Matches [platonic-rep](https://github.com/minyoungg/platonic-rep) exactly |
-| `models.py` | model registry; layerwise features (LLM: mean over tokens; ViT: CLS token per block) |
-| `standardized_pruning.py`, `pruning_spec.md` | the team's shared pruning library and its spec, verbatim from `main` |
-| `prune.py`, `calib.py` | method names and calibration data (Wanda on C4 for Qwen3, ImageNet for DINOv3); eval sets |
-| `extract.py` | prune a model and cache its features → `features/<model>/<method>_s<sparsity>_seed<seed>.pt` |
-| `align.py` | alignment between feature files (max over layer pairs, and at fixed layers) |
-| `evals.py`, `eval_lm.py`, `eval_imagenet.py` | WikiText-2 perplexity, HellaSwag (lm-eval), ImageNet k-NN accuracy |
-| `bootstrap.py` | paired item-bootstrap standard errors |
-| `param_counts.py` | parameter counts used for effective model size |
-| `recover.py`, `prepare_fineweb.py` | continued pretraining of a pruned model with a fixed mask; FineWeb-Edu tokenization |
-| `plot_*.py` | figures: `plot_prh*.py` (PRH replication), the rest pruning effects |
-| `reproduce.sh` | the one command for figures, tests and the full pipeline |
-| `slurm/` | job scripts and launchers |
-| `results/` | all results as CSV (`prh_*`, `pruning_*`, `imagenet/`, `hellaswag/`, `recover/`, `bootstrap/`) and the two reports in `results/reports/` |
-| `figures/` | every figure, png and pdf |
-| `methods/` | `pruning.md` (pruning details), `decisions.md` (implementation choices and why) |
-| `tests/` | unit tests |
-
-Large intermediate files are not committed: cached features (`features*/`), tokenized data (`data/`), model
-checkpoints and logs. `reproduce.sh experiments` recreates them.
+| `models.py` | model list; per-layer features (LLM: mean over tokens; ViT: CLS token) |
+| `metrics.py` | mutual k-NN and linear CKA, as in [platonic-rep](https://github.com/minyoungg/platonic-rep) |
+| `standardized_pruning.py`, `pruning_spec.md` | the team's shared pruning library and spec (same as `main`) |
+| `prune.py`, `calib.py` | method names, Wanda calibration data (C4 / ImageNet), eval sets |
+| `extract.py` | prune a model and save its features |
+| `align.py` | alignment between saved features (best layer pair, and fixed dense layers) |
+| `evals.py`, `eval_lm.py`, `eval_imagenet.py` | WikiText-2 perplexity, HellaSwag, ImageNet k-NN accuracy |
+| `bootstrap.py` | paired bootstrap standard errors |
+| `param_counts.py` | parameter counts for effective model size |
+| `prepare_fineweb.py`, `recover.py` | FineWeb-Edu tokenization; continued pretraining with a fixed pruning mask |
+| `plot_*.py` | figures |
+| `methods/` | pruning details (`pruning.md`) and a log of implementation choices (`decisions.md`) |
 
 ## References
 
 - Huh, Cheung, Wang, Isola. *The Platonic Representation Hypothesis.* ICML 2024.
-- Sun, Liu, Bair, Kolter. *A Simple and Effective Pruning Approach for Large Language Models* (Wanda). ICLR 2024.
-- Qwen Team. *Qwen3 Technical Report.* 2025. Siméoni et al. *DINOv3.* 2025.
+- Sun, Liu, Bair, Kolter. *A Simple and Effective Pruning Approach for Large Language Models.* ICLR 2024.
+- Qwen Team. *Qwen3 Technical Report.* 2025.
+- Siméoni et al. *DINOv3.* 2025.
