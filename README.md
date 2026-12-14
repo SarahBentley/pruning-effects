@@ -9,6 +9,9 @@ methods at sparsities from 5% to 90%. Before and after pruning we measure next-t
 compression and distinction (the world-model metrics), valid traversals, and robustness to
 detours. We also retrain some pruned models, and reconstruct the street map each model implies.
 
+**Run every command in this README from this folder** (`experiments/compression_distinction/`).
+All paths, including `data/` and `ckpts/`, are relative to it.
+
 ## Contents
 
 | Path | What it is |
@@ -49,12 +52,15 @@ the fraction of all block weights removed. Details are in [`pruning_spec.md`](pr
 Requires Python 3.11 and an NVIDIA GPU; we used one 48 GB L40S per job.
 
 ```bash
+cd experiments/compression_distinction
 python3.11 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt gdown
 ```
 
-Download the data and checkpoint released by Vafa et al. (random-walks model only, about 33 GB):
+Download the data and checkpoint released by Vafa et al. (random-walks model only, about 33 GB) into
+`data/` and `ckpts/` inside this folder. Both are gitignored. If you already have them elsewhere,
+symlink them instead (`ln -s /path/to/data data`, `ln -s /path/to/ckpts ckpts`).
 
 ```bash
 mkdir -p data/random-walks ckpts/random-walks
