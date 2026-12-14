@@ -1,0 +1,11 @@
+metric,score,pairing,layer_x,layer_y,topk,score_fixed,layer_x_fixed,layer_y_fixed,model_x,method_x,sparsity_x,seed_x,achieved_sparsity_x,lm_loss_x,wikitext_ppl_x,wikitext_bpb_x,nonfinite_frac_x,eval_set_x,model_y,method_y,sparsity_y,seed_y,achieved_sparsity_y,lm_loss_y,wikitext_ppl_y,wikitext_bpb_y,nonfinite_frac_y,eval_set_y
+mutual_knn,0.012988281436264515,max,0,0,10.0,0.0049804686568677425,36,24,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-0.6b,none,0.0,0,3.860110328311012e-07,4.849083423614502,,,0.0,1
+cka,0.0,max,0,0,,0.0,34,24,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-0.6b,none,0.0,0,3.860110328311012e-07,4.849083423614502,,,0.0,1
+mutual_knn,0.01181640662252903,max,0,8,10.0,0.00634765625,36,35,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-14b,none,0.0,0,4.838761829194568e-07,3.9929451942443848,,,0.0,1
+cka,0.0,max,0,0,,0.0,37,36,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-14b,none,0.0,0,4.838761829194568e-07,3.9929451942443848,,,0.0,1
+mutual_knn,0.01611328125,max,0,0,10.0,0.007128906436264515,36,24,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-1.7b,none,0.0,0,3.4627460298084076e-07,4.458380222320557,,,0.0,1
+cka,0.0,max,0,0,,0.0,36,24,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-1.7b,none,0.0,0,3.4627460298084076e-07,4.458380222320557,,,0.0,1
+mutual_knn,0.015039063058793545,max,0,0,10.0,0.006054687779396772,36,31,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-4b,none,0.0,0,4.3403878700509557e-07,4.285970687866211,,,0.0,1
+cka,0.0,max,0,0,,0.0,36,31,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-4b,none,0.0,0,4.3403878700509557e-07,4.285970687866211,,,0.0,1
+mutual_knn,0.00927734375,max,0,8,10.0,0.006152343936264515,36,31,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-8b,none,0.0,0,4.3234963347946387e-07,4.1124796867370605,,,0.0,1
+cka,0.0,max,0,0,,0.0,37,32,dinov3-vit7b16,zero,1.0,0,1.0,,,,0.0,1,qwen3-8b,none,0.0,0,4.3234963347946387e-07,4.1124796867370605,,,0.0,1
