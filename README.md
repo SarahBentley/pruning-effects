@@ -1,73 +1,60 @@
-# Pruning × World-Model Metrics (branch: `sarah-world-models`)
+# Pruning and World Models
 
-This branch is **part 1** of our project *Effects of Pruning on Model Representations* (the full
-proposal is the README on [`main`](../../tree/main)). It asks:
+Code and results for the compression-and-distinction part of *The Effects of Pruning on Model
+Representations*. We ask how one-shot pruning changes the world model implicit in a transformer,
+measured with the metrics of [Vafa et al. (2024)](https://arxiv.org/abs/2406.03689).
 
-> Does pruning preserve, damage, or improve the world model implicit in a transformer, as measured by
-> the **compression** and **distinction** metrics of Vafa et al. (2024)?
+We prune their 1.5B-parameter GPT-2 model, trained on random walks through Manhattan, with six
+methods at sparsities from 5% to 90%. Before and after pruning we measure next-token accuracy,
+compression and distinction (the world-model metrics), valid traversals, and robustness to
+detours. We also retrain some pruned models, and reconstruct the street map each model implies.
 
-We take the paper's 1.5B-parameter GPT-2 trained on **random walks** through Manhattan's street graph,
-prune it with six methods at four sparsity levels, and measure each pruned model on next-token
-validity, valid traversals, compression, distinction, and robustness to detours.
-
-The experiment design, the decisions behind it, the pilot results, and (once the sweep finishes) the
-results are in **[EXPERIMENTS.md](EXPERIMENTS.md)**.
-
-## What's in this branch
+## Contents
 
 | Path | What it is |
 |---|---|
-| [`EXPERIMENTS.md`](EXPERIMENTS.md) | Experiment design, pilot results, results |
-| [`standardized_pruning.py`](standardized_pruning.py), [`pruning_spec.md`](pruning_spec.md) | The project's shared pruning library and its spec, copied unchanged from `main` |
-| [`pruning.py`](pruning.py) | Thin wrapper: applies the shared library to our GPT-2 (calibration routes, run names, MLP-only ablation), plus the targeted-pruning extras |
-| [`METHODS.md`](METHODS.md) | Methods write-up: pruning, metrics, retraining |
-| [`retrain.py`](retrain.py), [`targeted.py`](targeted.py) | Retraining with fixed masks; targeted pruning (extras) |
-| [`metrics.py`](metrics.py) | The paper's metric scripts as functions (logic unchanged), so one pruned model is scored on all of them |
-| [`run_experiment.py`](run_experiment.py) | Entry point: load → prune → run metrics → save JSONs |
-| [`scripts/`](scripts/) | Slurm jobs, condition lists, aggregation, plotting, tests |
-| `results/` | One folder of JSONs per run, `summary.csv`, and `figures/` |
-| `results_legacy/` | Results no longer used: random masks drawn before the shared library (GPU generator), the per-matrix Wanda variant, the first pilot |
-| [`lab2_pruning (1).ipynb`](lab2_pruning%20(1).ipynb) | The course lab the pruning methods come from (Gemma-3-270M) |
-| [`world_models.md`](world_models.md) | The original README of the paper's code, which everything else here builds on |
-| `*_test.py`, `model.py`, `utils.py`, `mapping/`, `othello_world/`, … | The paper's code ([keyonvafa/world-model-evaluation](https://github.com/keyonvafa/world-model-evaluation)). `utils.load_model` now uses the weights-only checkpoint when it exists |
+| `run_all.sh` | Runs every experiment, then rebuilds the figures |
+| `run_experiment.py` | Prunes the model once, then computes all metrics → `results/<run>/` |
+| `retrain.py` | Prunes, retrains with the pruned weights held at zero, re-evaluates → `results/retrain/<run>/` |
+| `generate_sequences_for_map.py`, `mapping/` | Samples routes from a model and reconstructs its street map |
+| `pruning.py` | Applies the pruning library to this model (Wanda calibration data, sparsity accounting) |
+| `standardized_pruning.py`, `pruning_spec.md` | The pruning library shared across our project, and its conventions |
+| `metrics.py` | The metrics, as functions. The original metrics are copied from Vafa et al. unchanged; the illegal-move statistics are new |
+| `model.py`, `utils.py` | Model and data loading, from Vafa et al. |
+| `scripts/` | Run lists, Slurm job scripts, aggregation, plotting |
+| `tests/` | Tests of the pruning library, the pruning wrapper and retraining |
+| `results/` | Saved results: one folder of JSON files per run, `summary.csv`, `retrain/`, `figures/` |
+| `mapping/sequences/`, `mapping/graphs/` | Sampled routes and reconstructed maps for the map figures |
 
 ## Pruning methods
 
-All pruning goes through the shared library [`standardized_pruning.py`](standardized_pruning.py); the
-conventions are in [`pruning_spec.md`](pruning_spec.md) and the write-up in [`METHODS.md`](METHODS.md).
-One-shot (no fine-tuning) is the shared condition. Sparsity levels: **0, 5, 10, 15, 20, 25, 50, 75, 90%**.
+All pruning is one-shot: a mask is computed once from the unpruned model and applied, with no
+fine-tuning. Sparsities: 5, 10, 15, 20, 25, 50, 75 and 90%.
 
-| Method | Prunes | Score |
+| Method | What is removed | Score |
 |---|---|---|
-| `random` (seeds 0, 1, 2) | all block weight matrices, per matrix | random (CPU generator) |
-| `magnitude` | all block weight matrices, per matrix | \|W\| |
-| `wanda` | all block weight matrices, per output row | \|W\| · ‖X‖ (norms from one pass through the dense model) |
-| `ch-random` (seeds 0, 1, 2) | whole MLP channels (zeroed) | random |
-| `ch-magnitude` | whole MLP channels (zeroed) | ‖outgoing weights‖₂ |
-| `ch-wanda` | whole MLP channels (zeroed) | ‖activation‖ · ‖outgoing weights‖₂ |
+| `random` (seeds 0–2) | weights of every block matrix, same fraction per matrix | random |
+| `magnitude` | weights of every block matrix, same fraction per matrix | \|W\| |
+| `wanda` | weights, same fraction per output row | \|W\| · ‖X‖ (input norms from one pass through the unpruned model) |
+| `ch-random` (seeds 0–2) | whole MLP channels | random |
+| `ch-magnitude` | whole MLP channels | ‖outgoing weights‖₂ |
+| `ch-wanda` | whole MLP channels | ‖X‖ · ‖outgoing weights‖₂ |
 
-- "Block weight matrices" means Q, K and V (split out of GPT-2's fused `c_attn`), the attention output
-  projection, and both MLP matrices. Every matrix gets the same sparsity.
-- Channel pruning only removes MLP channels, so plots use the *fraction of block weights removed* on
-  the x-axis.
-- Old run names are still accepted: `wanda_output` → `wanda`, `channel_magnitude` → `ch-magnitude`,
-  `channel_wanda` → `ch-wanda`. The library reproduces our earlier masks for these methods
-  (`scripts/verify_standardized.py`), so those 25–90% results are reused.
-- Extras, outside the shared spec: the MLP-only ablation (`--scope mlp`), retraining after pruning
-  (`retrain.py`), and targeted pruning (`taylor_*`, `targeted_*`). See [EXPERIMENTS.md](EXPERIMENTS.md).
+"Block matrices" are Q, K and V (split out of GPT-2's fused `c_attn`), the attention output
+projection and both MLP matrices. Channel methods only prune the MLPs. The figures therefore plot
+the fraction of all block weights removed. Details are in [`pruning_spec.md`](pruning_spec.md).
 
-## Setup (MIT Engaging)
+## Setup
+
+Requires Python 3.11 and an NVIDIA GPU; we used one 48 GB L40S per job.
 
 ```bash
-# Python 3.11 (the pinned torch 2.3 / numpy 1.26 don't support the miniforge default, 3.14)
-module load miniforge
-mamba create -y -n wm311 python=3.11
-~/.conda/envs/wm311/bin/python -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt gdown
 ```
 
-**Data and checkpoint (random-walks only, about 33 GB):**
+Download the data and checkpoint released by Vafa et al. (random-walks model only, about 33 GB):
 
 ```bash
 mkdir -p data/random-walks ckpts/random-walks
@@ -82,50 +69,92 @@ files = {
  'data/random-walks/shortest_paths.pkl': '1k0PiYf-W2Dx87rmSJdiC2ZEc0Ew_31GO',
  'data/random-walks/tokenizer.pt': '1i1wY5VJ2tMnslLL7QfwvdSAqU31kt6Yh',
  'data/random-walks/valid_turns.pkl': '1ViB6H0YtuicVFOLN3MSkqcnkMPWq6JXX',
- 'data/random-walks/train_sequences.txt': '1uybMXRRynvzm-B1hoveEWHGEs2rrMRIV',   # 14.5 GB, used only for Wanda calibration
- 'ckpts/random-walks/model.ckpt': '1RkR6PbUGW5aSheJpKFzk-kEdVa6O9P9X',          # 17.8 GB (includes optimizer state)
+ 'data/random-walks/train_sequences.txt': '1uybMXRRynvzm-B1hoveEWHGEs2rrMRIV',  # 14.5 GB: Wanda calibration, retraining
+ 'ckpts/random-walks/model.ckpt': '1RkR6PbUGW5aSheJpKFzk-kEdVa6O9P9X',         # 17.8 GB, includes optimizer state
 }
 for out, fid in files.items():
     gdown.download(id=fid, output=out, resume=True)
 EOF
 
-# One-time: save the weights alone (6 GB). Jobs then load faster and need less memory.
-sbatch scripts/strip_ckpt.sbatch
+# Optional: save the weights alone (6 GB) so that every job loads faster and uses less memory
+python scripts/strip_ckpt.py
 ```
 
-`data/` and `ckpts/` are git-ignored.
+Map reconstruction downloads Manhattan's street network from OpenStreetMap (via `osmnx`) the first
+time it runs, so the machine needs internet access then.
 
 ## Running
 
-Every job runs on a GPU node through Slurm. Don't run models on the login node.
-
 ```bash
-# Tests (CPU job): shared library, pruning wrapper, retraining, targeted pruning
-sbatch scripts/test_all.sbatch
-
-# One condition (on a GPU node)
-python run_experiment.py --method wanda --sparsity 0.5
-
-# Full shared grid: scripts/conditions.txt (82 runs: untrained, dense, 6 methods x 8 sparsities,
-# random / ch-random x 3 seeds). What was actually run after switching to the shared library is
-# scripts/conditions_std.txt: the runs not covered by reused 25-90% results (lines 1-64), and the two
-# newer metrics on the reused runs (lines 65-81). The original 34-run grid is conditions_legacy.txt.
-# ~70 L40S-minutes per run.
-# The per-user GPU caps are 2 on mit_normal_gpu and 4 on mit_preemptable, so lists are split.
-sbatch --array=1-20%2 --export=ALL,CONDITIONS=scripts/conditions_std.txt scripts/sweep.sbatch
-sbatch -p mit_preemptable --requeue --open-mode=append --gres=gpu:1 --time=08:00:00 --array=21-81%4 \
-  --export=ALL,CONDITIONS=scripts/conditions_std.txt scripts/sweep.sbatch
-
-# After the sweep: results/summary.csv and results/figures/
-python scripts/aggregate.py
-python scripts/plot_results.py
+./run_all.sh figures      # rebuild results/summary.csv and all figures from the saved results (CPU, ~1 min)
+./run_all.sh              # rerun every experiment on Slurm, then rebuild the figures
+./run_all.sh --local      # rerun every experiment on this machine, one after another
+./run_all.sh sweep maps   # any subset of the stages: sweep, retrain, maps, figures
 ```
 
-Each metric is saved as soon as it finishes, and finished metrics are skipped when a run restarts, so
-a failed, timed-out or preempted task can just be resubmitted.
+| Stage | What it runs | Output | Cost |
+|---|---|---|---|
+| `sweep` | 81 one-shot runs: the unpruned model and 6 methods × 8 sparsities, with 3 seeds for the random methods (`scripts/conditions.txt`) | `results/<run>/` | ~1.2 GPU-hours each |
+| `retrain` | 1M routes of retraining for the unpruned model, and for Wanda and channel magnitude at 75% and 90% (`scripts/retrain_conditions.txt`) | `results/retrain/<run>/` | ~6 GPU-hours each |
+| `maps` | Route sampling and map reconstruction for the unpruned model and Wanda at 50, 75 and 90% (`scripts/map_conditions.txt`) | `mapping/sequences/`, `mapping/graphs/` | a few minutes of GPU, then a few CPU-hours each |
+| `figures` | `scripts/make_figures.sh` | `results/summary.csv`, `results/figures/` | ~1 CPU-minute |
 
-## Reference
+On Slurm, the sweep, retraining and maps run as parallel job arrays, and the figures are rebuilt
+once they all succeed. Put cluster-specific `sbatch` flags in `SBATCH_ARGS`, for example
+`SBATCH_ARGS="-p gpu --account=mylab" ./run_all.sh`. Every stage skips work whose output already
+exists, so after a failure or timeout you can simply run the same command again.
 
-Built on the code for Vafa, Chen, Rambachan, Kleinberg & Mullainathan, *Evaluating the World Model
-Implicit in a Generative Model*, NeurIPS 2024 ([arXiv:2406.03689](https://arxiv.org/abs/2406.03689)).
-Their original README is preserved in [world_models.md](world_models.md).
+Single runs:
+
+```bash
+python run_experiment.py --method wanda --sparsity 0.5            # -> results/wanda_s50_seed0/
+python run_experiment.py --method random --sparsity 0.5 --seed 1   # -> results/random_s50_seed1/
+python retrain.py --method wanda --sparsity 0.75                   # -> results/retrain/wanda_s75_seed0__ft1000k_lr0.0001_rs0/
+scripts/make_map.sh all wanda_s75 --method wanda --sparsity 0.75   # -> mapping/graphs/wanda_s75_*.pkl
+```
+
+All metrics use the same evaluation seed, so every model is tested on the same held-out routes and
+the same sampled test cases. Retraining writes large checkpoints to `ckpts/retrain/`; change this
+with `--ckpt-dir`.
+
+## Results
+
+| Figure | Shows |
+|---|---|
+| `story_metrics` | Wanda: next-token accuracy against compression and distinction precision |
+| `core_metrics` | Every metric for every pruning method |
+| `maps_far_wanda`, `maps_zoom_wanda` | Reconstructed maps of the unpruned model and Wanda at 50, 75 and 90% |
+| `retraining` | Metrics during retraining |
+| `detours` | Detour robustness for every pruning method |
+
+Each `results/<run>/` holds one JSON file per metric: `next_token`, `illegal_moves`, `traversal`,
+`compression`, `distinction`, `detour_<type>_p<p>`, plus `prune_report` with the achieved sparsity.
+`results/summary.csv` collects the headline numbers of every run.
+
+## Tests
+
+```bash
+pytest tests/test_standardized_pruning.py   # pruning library, on tiny models
+python tests/test_pruning.py                # pruning wrapper (needs data/random-walks)
+python tests/test_retrain.py                # masks and data stream used in retraining (needs data/random-walks)
+```
+
+All tests run on the CPU in seconds. The pruning library's tests also cover Qwen3 and DINOv3 models
+used elsewhere in our project; those cases are skipped unless a newer `transformers` is installed.
+
+## Acknowledgments
+
+This repository builds on the code of Vafa et al. (2024),
+[keyonvafa/world-model-evaluation](https://github.com/keyonvafa/world-model-evaluation), released
+under the MIT license (see [`LICENSE`](LICENSE)). The model checkpoint, data, metric code, map
+reconstruction (`mapping/`), `model.py` and `utils.py` come from there. If you use this code, please
+also cite their paper:
+
+```bibtex
+@inproceedings{vafa2024evaluating,
+  title     = {Evaluating the World Model Implicit in a Generative Model},
+  author    = {Vafa, Keyon and Chen, Justin Y. and Rambachan, Ashesh and Kleinberg, Jon and Mullainathan, Sendhil},
+  booktitle = {Advances in Neural Information Processing Systems},
+  year      = {2024}
+}
+```

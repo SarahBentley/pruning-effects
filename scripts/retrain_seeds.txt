@@ -1,6 +1,0 @@
-# Extra retraining seeds (2026-12-11): does Wanda 75% + retraining beat the retrained dense model?
-# Same recipe as retrain_conditions.txt (1M routes, lr 1e-4); train seeds 1 and 2 (seed 0 already done).
---method none --sparsity 0 --train-seed 1 --lr 1e-4
---method wanda --sparsity 0.75 --train-seed 1 --lr 1e-4
---method none --sparsity 0 --train-seed 2 --lr 1e-4
---method wanda --sparsity 0.75 --train-seed 2 --lr 1e-4

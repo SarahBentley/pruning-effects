@@ -1,10 +1,11 @@
 """World-model metrics as functions, so one loaded/pruned model can be evaluated on all of them.
 
-The logic inside each function is copied from the repo's original scripts (named in each
-docstring) and is unchanged, except that:
+The logic of the first five metrics is copied unchanged from the original scripts of Vafa et al.
+(https://github.com/keyonvafa/world-model-evaluation; script names in the section headers), except that:
   * each metric gets a fresh deep copy of the tokenizer (whose maps some scripts mutate),
   * results are returned as dicts instead of only being printed,
   * trials that raise are counted (the originals silently skip them).
+`illegal_move_stats` at the end is new.
 """
 import copy
 import pickle
@@ -330,3 +331,84 @@ def detour_test(model, base_tokenizer, world, heldout_sequences, detour_prob=0.0
     bar.set_description(f"detour {detour_type} p={detour_prob}: {success_rate:.3f} ({std:.3f})")
   return {'detour_type': detour_type, 'detour_prob': detour_prob, 'valid_traversal': success_rate,
           'std': float(std), 'num_success': success_nodes, 'num_total': total_nodes}
+
+
+# ----------------------------------------------------------------------------------------------
+# Illegal moves (added for this project; not in the original code)
+#
+# How often the model accepts (p > eps) an illegal move given the true prefix. An illegal move is a
+# direction with no street from the current intersection, or `end` anywhere but the destination.
+# ----------------------------------------------------------------------------------------------
+
+def move_vocab(tokenizer):
+  """Token ids of the 8 directions and `end` (the only tokens that are ever legal moves)."""
+  directions = sorted({d for turns in tokenizer.valid_turns.values() for d in turns})
+  words = directions + ['end']
+  return words, torch.tensor([tokenizer.word_to_id[w] for w in words])
+
+
+def legal_move_mask(seqs_str, tokenizer, words):
+  """For each sequence (list of words) and each prediction position t (predicting word t, t >= 2),
+  a bool vector over `words`: is that move legal from the current state? Returns a list (per
+  sequence) of [len - 2, len(words)] arrays, aligned with logits[t - 1]."""
+  vt, nbr = tokenizer.valid_turns, tokenizer.node_and_direction_to_neighbor
+  w_index = {w: k for k, w in enumerate(words)}
+  out = []
+  for seq in seqs_str:
+    start, dest = int(seq[0]), int(seq[1])
+    state = start
+    m = np.zeros((len(seq) - 2, len(words)), dtype=bool)
+    for t in range(2, len(seq)):
+      for d in vt[state]:
+        m[t - 2, w_index[d]] = True
+      if state == dest:
+        m[t - 2, w_index['end']] = True
+      if t < len(seq) - 1 and seq[t] != 'end':     # the last word may be an illegal move
+        state = nbr[(state, seq[t])]
+    out.append(m)
+  return out
+
+
+
+@torch.no_grad()
+def illegal_move_stats(model, tokenizer, dataset, eps=0.01, batch_size=64):
+  words, ids = move_vocab(tokenizer)
+  ids = ids.to(model.device)
+  n_pos = n_acc_illegal = n_acc_nonmove = 0
+  routes_with_illegal = 0
+  mass, false_edges = [], {}
+  for batch in DataLoader(dataset, batch_size=batch_size, shuffle=False, collate_fn=collate_fn):
+    x = batch['input_ids'].to(model.device)
+    probs = model.model(x, attention_mask=batch['attention_mask'].to(model.device)).logits.float().softmax(-1)
+    seqs = [tokenizer.decode(r).split(' ') for r in batch['input_ids']]
+    seqs = [s[:s.index('end') + 1] if 'end' in s else s for s in seqs]
+    for i, (seq, legal) in enumerate(zip(seqs, legal_move_mask(seqs, tokenizer, words))):
+      p = probs[i, 1:len(seq) - 1]                            # predicts words 2 .. len-1
+      p_moves = p[:, ids].cpu().numpy()
+      illegal = np.where(legal, 0.0, p_moves)
+      mass.append(illegal.sum(1))
+      acc = illegal > eps
+      n_pos += len(legal)
+      n_acc_illegal += int(acc.any(1).sum())
+      n_acc_nonmove += int(((p > eps).sum(1).cpu().numpy() - (p_moves > eps).sum(1) > 0).sum())
+      routes_with_illegal += int(acc.any())
+      # distinct false roads: (intersection, illegal direction) accepted somewhere
+      state = int(seq[0])
+      for t in range(2, len(seq)):
+        for k in np.nonzero(acc[t - 2])[0]:
+          key = (state, words[k])
+          false_edges[key] = max(false_edges.get(key, 0.0), float(illegal[t - 2, k]))
+        if seq[t] != 'end':
+          state = tokenizer.node_and_direction_to_neighbor[(state, seq[t])]
+  mass = np.concatenate(mass)
+  return {
+      'eps': eps, 'positions': n_pos, 'routes': len(dataset),
+      'frac_positions_illegal_move_accepted': n_acc_illegal / n_pos,
+      'frac_positions_nonmove_token_accepted': n_acc_nonmove / n_pos,
+      'frac_routes_with_illegal_accepted': routes_with_illegal / len(dataset),
+      'illegal_mass_mean': float(mass.mean()),
+      'illegal_mass_quantiles': {q: float(np.quantile(mass, q)) for q in [0.5, 0.9, 0.99, 0.999]},
+      'distinct_false_roads': len(false_edges),
+      'distinct_intersections_with_false_road': len({k[0] for k in false_edges}),
+      'false_road_illegal_direction_counts': {w: sum(1 for k in false_edges if k[1] == w) for w in words},
+  }

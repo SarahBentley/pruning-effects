@@ -1,7 +1,4 @@
 dense
-wanda_s25 --method wanda --sparsity 0.25
 wanda_s50 --method wanda --sparsity 0.5
 wanda_s75 --method wanda --sparsity 0.75
 wanda_s90 --method wanda --sparsity 0.9
-random_s50 --method random --sparsity 0.5 --seed 0
-ch-magnitude_s50 --method ch-magnitude --sparsity 0.5

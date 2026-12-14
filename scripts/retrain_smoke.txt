@@ -1,2 +1,0 @@
-# end-to-end check: a few steps, tiny evals, checkpoint + resume path, writes to results/retrain_smoke
---method wanda_output --sparsity 0.75 --budget 960 --eval-at 480 960 --intermediate-trials 5 --final-trials 5 --metrics next_token traversal compression distinction --log-every 5 --val-every 10 --out-dir results/retrain_smoke --ckpt-dir /home/sbentley/orcd/scratch/tinyml-retrain-smoke

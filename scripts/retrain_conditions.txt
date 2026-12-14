@@ -1,6 +1,5 @@
-# main retraining runs (1M routes, evals at 0.5M and 1M; lr from the pilot via PICK_LR=1)
---method wanda_output --sparsity 0.9 --train-seed 0
---method channel_magnitude --sparsity 0.9 --train-seed 0
---method none --sparsity 0 --train-seed 0
---method wanda_output --sparsity 0.75 --train-seed 0
---method channel_magnitude --sparsity 0.75 --train-seed 0
+--method none
+--method wanda --sparsity 0.75
+--method wanda --sparsity 0.9
+--method ch-magnitude --sparsity 0.75
+--method ch-magnitude --sparsity 0.9

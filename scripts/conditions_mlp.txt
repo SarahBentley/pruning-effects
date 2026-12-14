@@ -1,4 +1,0 @@
---method magnitude --sparsity 0.25 --scope mlp
---method magnitude --sparsity 0.5 --scope mlp
---method magnitude --sparsity 0.75 --scope mlp
---method magnitude --sparsity 0.9 --scope mlp

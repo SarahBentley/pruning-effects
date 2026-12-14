@@ -4,7 +4,6 @@ method. Shared style: scripts/figstyle.py. Bands: +/-1 SE; random pruning: min-m
 Reads results/summary.csv (from scripts/aggregate.py), writes results/figures/
   core_metrics  all metrics, all methods
   detours       detour robustness, all methods
-  by_method     one panel per method, all metrics
   python scripts/plot_results.py
 """
 import csv
@@ -90,17 +89,3 @@ h, l = axes[0][0].get_legend_handles_labels()
 fig.legend(h, l, loc='upper center', ncol=6, bbox_to_anchor=(0.5, 1.04))
 fig.tight_layout(h_pad=1.8)
 save(fig, 'detours')
-
-# ---------- one panel per method, all metrics ----------
-fig, axes = plt.subplots(2, 3, figsize=(18, 10.5), sharey=True)
-for i, (ax, (mid, mlabel, *_)) in enumerate(zip(axes.flat, METHODS)):
-  for k in keys:
-    label, color, marker, ls = METRIC_STYLE[k]
-    xs, ms, lo, hi = series(mid, k, STD[k])
-    line(ax, xs, ms, color, marker, ls, label, lw=LW, ms=MS, band=(lo, hi))
-  ax.set_title(mlabel, fontweight='bold')
-  style_sparsity_axes(ax, xlabel=i >= 3)
-h, l = axes[0][0].get_legend_handles_labels()
-fig.legend(h, l, loc='upper center', ncol=5, bbox_to_anchor=(0.5, 1.04))
-fig.tight_layout(h_pad=1.8)
-save(fig, 'by_method')

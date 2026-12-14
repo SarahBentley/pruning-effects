@@ -69,7 +69,13 @@ class NanoGPT(nn.Module):
         return self.output_head(self.ln_f(x))
 
 
+# Qwen3 and DINOv3 need a newer transformers than this repository pins; skip their cases there.
+_NEEDS = {"qwen3": "Qwen3Config", "dinov3": "DINOv3ViTConfig", "dinov3-gated": "DINOv3ViTConfig"}
+
+
 def make(arch):
+    if arch in _NEEDS and not hasattr(transformers, _NEEDS[arch]):
+        pytest.skip(f"transformers {transformers.__version__} has no {_NEEDS[arch]}")
     torch.manual_seed(0)
     if arch == "gpt2":  # HF Conv1D, fused c_attn
         cfg = transformers.GPT2Config(vocab_size=VOCAB, n_embd=32, n_layer=2, n_head=4, n_positions=64)

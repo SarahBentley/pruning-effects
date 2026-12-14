@@ -71,12 +71,6 @@ def render(ax, name):
   return n_new
 
 
-def single(name):
-  """Draw one run on a fresh untitled figure; saved as results/figures/maps_zoom/<name>.jpg."""
-  f1, a1 = plt.subplots(figsize=(4.2, 3.0))
-  return f1, a1
-
-
 fig, axes = plt.subplots(1, len(RUNS), figsize=(4.2 * len(RUNS), 3.6))
 for ax, (name, label) in zip(np.atleast_1d(axes), RUNS):
   n_new = render(ax, name)
@@ -87,11 +81,3 @@ for ext in ('png', 'pdf'):
   fig.savefig(f'results/figures/maps_zoom_wanda.{ext}', dpi=300, bbox_inches='tight')
 print('wrote results/figures/maps_zoom_wanda.{png,pdf}')
 
-os.makedirs('results/figures/maps_zoom', exist_ok=True)
-for name, label in RUNS:                    # one untitled JPEG per sparsity level
-  f1, a1 = single(name)
-  n = render(a1, name)
-  out = f'results/figures/maps_zoom/wanda_{label.rstrip("%")}.jpg'
-  f1.savefig(out, dpi=300, bbox_inches='tight', pad_inches=0.02, pil_kwargs={'quality': 95})
-  plt.close(f1)
-  print(f'wrote {out} ({n} false streets in view)')

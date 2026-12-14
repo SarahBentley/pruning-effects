@@ -1,6 +1,0 @@
-# Targeted pruning step 3: retrain at the preset 5% (same recipe as the main runs: 1M routes, evals at 0.5M and 1M)
-# Control: dense__ft1000k_lr0.0001_rs0 from retrain_conditions.txt
---method taylor_neuron --sparsity 0.05 --train-seed 0 --lr 1e-4
---method targeted_neuron --sparsity 0.05 --train-seed 0 --lr 1e-4
---method taylor_head --sparsity 0.05 --train-seed 0 --lr 1e-4
---method targeted_head --sparsity 0.05 --train-seed 0 --lr 1e-4

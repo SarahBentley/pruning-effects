@@ -1,4 +1,0 @@
-# lr pilot: Wanda (per output) 90%, 200k routes each; scripts/pick_lr.py picks the lowest final val loss
---method wanda_output --sparsity 0.9 --lr 1e-5 --budget 200000 --eval-at 200000 --metrics next_token --out-dir results/retrain_pilot
---method wanda_output --sparsity 0.9 --lr 3e-5 --budget 200000 --eval-at 200000 --metrics next_token --out-dir results/retrain_pilot
---method wanda_output --sparsity 0.9 --lr 1e-4 --budget 200000 --eval-at 200000 --metrics next_token --out-dir results/retrain_pilot

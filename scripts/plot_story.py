@@ -1,13 +1,11 @@
-"""Poster figures (seaborn "talk" context).
-
-  story_metrics: Wanda (per output), every world-model metric vs. sparsity.
-  story_methods: compression precision and distinction recall vs. sparsity, one line per method.
+"""Wanda pruning: next-token accuracy, compression and distinction precision vs. sparsity, each as a
+proportion of the unpruned model's value.
 
 Sparsity = fraction of transformer-block weights pruned (for channel pruning, removing 25/50/75/90% of
 MLP neurons removes 17/33/50/60% of block weights). Shaded bands: +/-1 standard error; for random
 pruning, min-max over 3 seeds.
 
-Reads results/summary.csv, writes results/figures/story_*.{png,pdf}.
+Reads results/summary.csv, writes results/figures/story_metrics.{png,pdf}.
   python scripts/plot_story.py
 """
 import csv
@@ -20,7 +18,7 @@ import sys
 import matplotlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from figstyle import LW, METHODS, METRIC_STYLE, MS, plt, save  # noqa: E402  (talk style, poster palette)
+from figstyle import LW, METRIC_STYLE, MS, plt, save  # noqa: E402
 
 
 def fnum(x):
@@ -100,16 +98,3 @@ for col in leg._legend_handle_box.get_children():          # rows are HPacker(ma
       area.width, row.sep = 0, 0                            # header sits flush left, no marker slot
 fig.tight_layout()
 save(fig, 'story_metrics')
-
-# ---------- Which pruning method preserves the world model ----------
-fig, axes = plt.subplots(1, 2, figsize=(16, 6.8), sharex=True)
-for ax, (key, ylabel) in zip(axes, [('compression_precision', 'Compression Precision'),
-                                    ('distinction_recall', 'Distinction Recall')]):
-  for mid, label, color, marker, ls in METHODS:
-    draw(ax, curve(mid, key), color, marker, ls, label)
-  style_axes(ax, ylabel)
-fig.suptitle('How Does Pruning Method Affect the World Model?', fontweight='bold', y=0.99)
-h, l = axes[0].get_legend_handles_labels()
-fig.legend(h, l, loc='upper center', ncol=3, bbox_to_anchor=(0.5, 0.925))
-fig.subplots_adjust(top=0.75, bottom=0.13, left=0.07, right=0.985, wspace=0.22)
-save(fig, 'story_methods')

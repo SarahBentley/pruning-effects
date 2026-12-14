@@ -1,4 +1,3 @@
---use-untrained-model
 --method none
 --method magnitude --sparsity 0.05 --seed 0
 --method magnitude --sparsity 0.1 --seed 0

@@ -168,7 +168,6 @@ ckpts/
 data/
 cache/
 samples/
-!othello_world/data
 
 # experiment logs
 slurm-logs/

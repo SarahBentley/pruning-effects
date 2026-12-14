@@ -1,15 +1,15 @@
 """Prune the model one-shot (exactly as run_experiment.py does), retrain the remaining weights with the
 original next-token objective, and re-evaluate the world-model metrics at several points of a fixed
-retraining budget. See EXPERIMENTS.md, "Retraining after pruning".
+retraining budget (default: 1M routes, evaluated at 0.5M and 1M).
 
-  * Pruned weights stay pruned: after unstructured pruning, a fixed mask zeroes their gradients and is
-    re-applied after every optimizer step (channel-pruned models are physically smaller, so no mask).
+  * Pruned weights stay pruned: a fixed mask zeroes their gradients and is re-applied after every
+    optimizer step.
   * Training data: a contiguous chunk of data/<data>/train_sequences.txt (the file is randomly
     ordered) starting at an offset set by --train-seed. Every method retrained with the same
     --train-seed sees the same routes in the same order (paired comparisons). Read sequentially, so
     it is light on the shared filesystem.
-  * Objective as in train.py / model.py: full next-token loss via collate_fn, AdamW (weight decay
-    0.01), here with linear warmup + cosine decay, bf16 autocast, fp32 master weights.
+  * Objective as in the original training (model.py): full next-token loss via collate_fn, AdamW
+    (weight decay 0.01), here with linear warmup + cosine decay, bf16 autocast, fp32 master weights.
   * Evaluation at each --eval-at point (number of routes seen) goes to
     results/retrain/<run>/at<N>k/<metric>.json, same format as run_experiment.py. The last point uses
     the full metric suite and trial counts; earlier points use --intermediate-trials and skip detours.
@@ -18,8 +18,8 @@ retraining budget. See EXPERIMENTS.md, "Retraining after pruning".
     Finished metrics are skipped. At the end the bf16 weights are kept and the resume checkpoint
     is deleted.
 
-Example (Wanda per output, 75%, retraining seed 0, default 4.5M-route budget):
-  python retrain.py --method wanda_output --sparsity 0.75 --train-seed 0
+Example (Wanda, 75% sparsity):
+  python retrain.py --method wanda --sparsity 0.75
 """
 import argparse
 import json
@@ -32,7 +32,6 @@ import torch
 
 import metrics
 import pruning
-import targeted
 import utils
 from model import SimpleTokenizer, collate_fn  # noqa: F401 -- tokenizer.pt was pickled as __main__.SimpleTokenizer
 
@@ -221,9 +220,7 @@ def evaluate(model, tokenizer, dataset, world, out_dir, args, full, extra):
   if 'next_token' in args.metrics:
     run('next_token', lambda: metrics.next_token_test(model, tokenizer, dataset))
   if 'illegal_moves' in args.metrics:
-    run('illegal_moves', lambda: targeted.illegal_move_stats(model, tokenizer, dataset))
-  if 'sampled_routes' in args.metrics:
-    run('sampled_routes', lambda: targeted.sampled_route_stats(model, tokenizer, world, n=1000, seed=0))
+    run('illegal_moves', lambda: metrics.illegal_move_stats(model, tokenizer, dataset))
   if 'traversal' in args.metrics:
     run('traversal', lambda: metrics.valid_traversals(model, tokenizer, dataset))
   if 'compression' in args.metrics:
@@ -254,23 +251,22 @@ def eval_complete(out_dir, args, full):
 def main():
   p = argparse.ArgumentParser()
   p.add_argument('--data', default='random-walks')
-  p.add_argument('--method', default='none', type=pruning.canonical,
-                 choices=pruning.METHODS)
+  p.add_argument('--method', default='none', choices=pruning.METHODS)
   p.add_argument('--sparsity', type=float, default=0.0)
   p.add_argument('--seed', type=int, default=0, help='pruning seed (random pruning only)')
   p.add_argument('--train-seed', type=int, default=0, help='retraining seed: data offset + dropout')
   p.add_argument('--budget', type=int, default=1_000_000, help='retraining routes (~1.1%% of an epoch)')
   p.add_argument('--eval-at', type=int, nargs='+', default=[500_000, 1_000_000])
   p.add_argument('--batch-size', type=int, default=48, help='routes per step (original: 6 x 8 GPUs)')
-  p.add_argument('--micro-batch', type=int, default=12,
+  p.add_argument('--micro-batch', type=int, default=6,
                  help='split each batch for memory (0 = no split); result is unchanged')
   p.add_argument('--bucket', type=int, default=64, help='batches per length-sorting chunk (1 = off)')
-  p.add_argument('--lr', type=float, default=3e-5)
+  p.add_argument('--lr', type=float, default=1e-4)
   p.add_argument('--warmup-frac', type=float, default=0.02)
   p.add_argument('--min-lr-frac', type=float, default=0.1)
   p.add_argument('--weight-decay', type=float, default=0.01, help='torch AdamW default, as in model.py')
   p.add_argument('--grad-clip', type=float, default=1.0)
-  p.add_argument('--metrics', nargs='+', default=['next_token', 'illegal_moves', 'sampled_routes', 'traversal', 'compression',
+  p.add_argument('--metrics', nargs='+', default=['next_token', 'illegal_moves', 'traversal', 'compression',
                                                   'distinction', 'detour'])
   p.add_argument('--intermediate-trials', type=int, default=300)
   p.add_argument('--final-trials', type=int, default=1000)
@@ -278,7 +274,7 @@ def main():
   p.add_argument('--log-every', type=int, default=100)
   p.add_argument('--val-every', type=int, default=2000, help='steps between validation-loss checks')
   p.add_argument('--ckpt-minutes', type=float, default=45)
-  p.add_argument('--ckpt-dir', default=os.path.expanduser('~/orcd/scratch/tinyml-retrain'))
+  p.add_argument('--ckpt-dir', default='ckpts/retrain', help='resume checkpoints and final weights (large)')
   p.add_argument('--out-dir', default='results/retrain')
   p.add_argument('--run-name', default=None)
   args = p.parse_args()
@@ -304,7 +300,7 @@ def main():
   tokenizer = model.tokenizer
   pruning.set_seed(args.seed)
   report = pruning.prune_model(model, args.method, args.sparsity, seed=args.seed, data=args.data)
-  masks = build_masks(model) if args.method in pruning.MASKED_METHODS else {}
+  masks = build_masks(model)
   counts0 = pruning.count_block_weights(model)
   print(json.dumps(report, indent=1), flush=True)
 
@@ -415,7 +411,7 @@ def main():
       last_ckpt = time.time()
     maybe_eval()
 
-  # ---- done: keep bf16 weights (for maps etc.), drop the large resume checkpoint
+  # ---- done: keep bf16 weights, drop the large resume checkpoint
   torch.save({k: v.to(torch.bfloat16) if v.is_floating_point() else v
               for k, v in model.state_dict().items()}, os.path.join(ckpt_dir, 'final_bf16.pt'))
   if os.path.exists(resume_path):
