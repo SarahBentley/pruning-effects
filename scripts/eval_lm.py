@@ -1,8 +1,8 @@
 """Downstream-task accuracy for (pruned) language models, as in Huh et al. (2024, Fig. 4).
 Appends one row per config to results/<task>/<model>/<method>.csv.
 
-    python eval_lm.py --model qwen3-14b --method wanda-c4 --sparsity 0.5            # HellaSwag
-    python eval_lm.py --model qwen3-14b --tasks gsm8k                               # GSM8K (not in the sweep)
+    python scripts/eval_lm.py --model qwen3-14b --method wanda-c4 --sparsity 0.5            # HellaSwag
+    python scripts/eval_lm.py --model qwen3-14b --tasks gsm8k                               # GSM8K (not in the sweep)
 
 Protocol: EleutherAI lm-evaluation-harness (`lm_eval`). The paper does not state its protocol, and there are no
 published HellaSwag numbers for Qwen3-Base, so the dense models are run here too, with the same pipeline.

@@ -1,6 +1,6 @@
 """PRH-replication figures: dense Qwen3 x DINOv3 alignment (replication of Huh et al. Fig. 3).
 
-    python plot_prh.py [--metric mutual_knn|cka]   -> figures/prh_<metric>.{png,pdf}
+    python scripts/plot_prh.py [--metric mutual_knn|cka]   -> figures/prh_<metric>.{png,pdf}
 
 Left:  cross-modal alignment vs. LM score (1 - bits-per-byte on WikiText-2), one line per ViT.
 Right: LLM x ViT alignment grid.

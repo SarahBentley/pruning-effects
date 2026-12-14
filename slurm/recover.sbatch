@@ -13,4 +13,4 @@ module load miniforge
 conda activate pruning-rep
 export HF_HOME=${HF_HOME:-$HOME/orcd/pool/hf}
 cd "$SLURM_SUBMIT_DIR"
-python recover.py "$@"
+python scripts/recover.py "$@"

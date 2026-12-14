@@ -1,6 +1,6 @@
 """COCO-5k robustness figure: alignment vs. sparsity for the headline pair, on COCO (solid) and WIT (faint dashed).
 
-    python plot_coco.py [--metric mutual_knn|cka]
+    python scripts/plot_coco.py [--metric mutual_knn|cka]
 
 Columns: pruned Qwen3-14B vs. dense DINOv3 ViT-7B; pruned ViT-7B vs. dense Qwen3-14B.
 Rows: unstructured pruning (x = sparsity); MLP channel pruning (x = channel fraction c).

@@ -13,10 +13,10 @@ module load miniforge
 conda activate pruning-rep
 cd "$SLURM_SUBMIT_DIR"
 set -e
-python bootstrap.py --features features --family llm
-python bootstrap.py --features features --family vit
+python scripts/bootstrap.py --features features --family llm
+python scripts/bootstrap.py --features features --family vit
 for s in 0 1 2; do
   F=features; [ $s != 0 ] && F=features_set$s
-  python bootstrap.py --features $F --family llm --models qwen3-14b --include-zero --out results/bootstrap/headline_set${s}_llm.npz
-  python bootstrap.py --features $F --family vit --models dinov3-vit7b16 --include-zero --out results/bootstrap/headline_set${s}_vit.npz
+  python scripts/bootstrap.py --features $F --family llm --models qwen3-14b --include-zero --out results/bootstrap/headline_set${s}_llm.npz
+  python scripts/bootstrap.py --features $F --family vit --models dinov3-vit7b16 --include-zero --out results/bootstrap/headline_set${s}_vit.npz
 done

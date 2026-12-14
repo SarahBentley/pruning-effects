@@ -18,14 +18,14 @@ cd "$SLURM_SUBMIT_DIR"
 set -e
 for F in features features_set1 features_set2 features_coco5k; do
   tag=${F#features}; tag=${tag:+_${tag#_}}
-  python align.py --x $F/qwen3-*/zero_s1.00_seed0.pt --y $F/dinov3-*/none_s0.00_seed0.pt \
+  python scripts/align.py --x $F/qwen3-*/zero_s1.00_seed0.pt --y $F/dinov3-*/none_s0.00_seed0.pt \
     --fixed-from results/prh_cross.csv --out results/pruning${tag}_zero_llm.csv --overwrite
-  python align.py --x $F/dinov3-*/zero_s1.00_seed0.pt --y $F/qwen3-*/none_s0.00_seed0.pt \
+  python scripts/align.py --x $F/dinov3-*/zero_s1.00_seed0.pt --y $F/qwen3-*/none_s0.00_seed0.pt \
     --fixed-from results/prh_cross.csv --out results/pruning${tag}_zero_vit.csv --overwrite
-  [ -n "$tag" ] && python align.py --x $F/qwen3-*/none_s0.00_seed0.pt --y $F/dinov3-*/none_s0.00_seed0.pt \
+  [ -n "$tag" ] && python scripts/align.py --x $F/qwen3-*/none_s0.00_seed0.pt --y $F/dinov3-*/none_s0.00_seed0.pt \
     --fixed-from results/prh_cross.csv --out results/pruning${tag}_dense.csv --overwrite
 done
 for k in 5 20; do
-  python align.py --x features/qwen3-14b/{none_s0.00,magnitude_s0.50,wanda-c4_s0.50}_seed0.pt --y features/dinov3-vit7b16/none_s0.00_seed0.pt \
+  python scripts/align.py --x features/qwen3-14b/{none_s0.00,magnitude_s0.50,wanda-c4_s0.50}_seed0.pt --y features/dinov3-vit7b16/none_s0.00_seed0.pt \
     --metrics mutual_knn --topk $k --fixed-from results/prh_cross.csv --out results/pruning_cross_llm_k$k.csv --overwrite
 done

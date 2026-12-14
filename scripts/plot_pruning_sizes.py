@@ -1,7 +1,7 @@
 """Pruning-effects figures by model size. Grid: row 1 = unstructured methods, row 2 = MLP channel methods (same order);
 points coloured by (pruned) model size; seed-mean for random / ch-random.
 
-    python plot_pruning_sizes.py [--metric mutual_knn|cka] [--llm qwen3-14b] [--vit dinov3-vit7b16]
+    python scripts/plot_pruning_sizes.py [--metric mutual_knn|cka] [--llm qwen3-14b] [--vit dinov3-vit7b16]
 
 Pruned ViTs are compared to dense --llm, pruned LLMs to dense --vit (eval set 0, fixed layers).
 - capability           = ImageNet k-NN top-1 (DINOv3) or WikiText-2 bits-per-byte (Qwen3)

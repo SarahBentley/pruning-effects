@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 
 _here = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [_here, os.path.dirname(_here)]  # works next to the library or in tests/
+sys.path[:0] = [_here, os.path.dirname(_here), os.path.join(os.path.dirname(_here), "scripts")]  # next to the library, in tests/, or with it in scripts/
 import standardized_pruning as sp  # noqa: E402
 
 transformers = pytest.importorskip("transformers")

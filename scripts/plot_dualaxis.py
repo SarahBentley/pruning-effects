@@ -1,6 +1,6 @@
 """Alignment and task performance against sparsity, on two y-axes, one panel per model size: where does each collapse?
 
-    python plot_dualaxis.py [--metric mutual_knn|cka]
+    python scripts/plot_dualaxis.py [--metric mutual_knn|cka]
 
 Left axis (blue): alignment with the headline dense partner at the fixed layers (pruned Qwen3 vs. dense ViT-7B,
 pruned DINOv3 vs. dense Qwen3-14B), eval set 0. Right axis (orange): task performance, up = better:

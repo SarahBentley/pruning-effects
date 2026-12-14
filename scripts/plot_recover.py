@@ -1,6 +1,6 @@
 """Recovery experiment figure (recover.py): alignment and WikiText-2 perplexity vs. continued-training tokens.
 
-    python plot_recover.py [--metric mutual_knn|cka]
+    python scripts/plot_recover.py [--metric mutual_knn|cka]
 
 Learning rate 1e-4 (the better setting for the pruned models). Figures per way of matching Qwen3-0.6B's
 size: *prunable* (attention + MLP weights; 68.75% sparsity; main text) and *total* parameters (79.8%; appendix).

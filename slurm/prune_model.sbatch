@@ -24,7 +24,7 @@ cd "$SLURM_SUBMIT_DIR"
 model=$1
 methods=${2:-"magnitude random"}
 fail=0
-run() { echo "=== $model $EXTRA $*"; python extract.py --model "$model" $EXTRA "$@" || { echo "FAILED: $model $*"; fail=1; }; }
+run() { echo "=== $model $EXTRA $*"; python scripts/extract.py --model "$model" $EXTRA "$@" || { echo "FAILED: $model $*"; fail=1; }; }
 for method in $methods; do
   case $method in
     zero|ch-zero) run --method $method; continue ;;           # 100% endpoints: one config

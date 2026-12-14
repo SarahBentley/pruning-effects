@@ -16,4 +16,4 @@ conda activate pruning-rep
 export HF_HOME=${HF_HOME:-$HOME/orcd/pool/hf}
 
 cd "$SLURM_SUBMIT_DIR"
-python extract.py "$@"
+python scripts/extract.py "$@"

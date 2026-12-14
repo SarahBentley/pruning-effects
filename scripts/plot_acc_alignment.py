@@ -1,6 +1,6 @@
 """Alignment vs. ImageNet accuracy for pruned DINOv3, one panel per model size, coloured by pruning method.
 
-    python plot_acc_alignment.py [--metric mutual_knn|cka]
+    python scripts/plot_acc_alignment.py [--metric mutual_knn|cka]
 
 x: ImageNet k-NN top-1 accuracy (higher = better).
 y: alignment with dense Qwen3-14B at the fixed layers, eval set 0.

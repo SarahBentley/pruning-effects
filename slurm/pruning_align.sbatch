@@ -27,7 +27,7 @@ cross() {  # cross <pruned family glob> <dense family glob> <out name>
   local xs=() ys=($F/$2/none_s0.00_seed0.pt)
   for m in $F/$1; do xs+=($(pruned ${m#$F/})); done
   if [ ${#xs[@]} -eq 0 ] || [ ${#ys[@]} -eq 0 ]; then echo "skip $3: no pruned or no dense files in $F"; return; fi
-  python align.py --x "${xs[@]}" --y "${ys[@]}" --fixed-from results/prh_cross.csv \
+  python scripts/align.py --x "${xs[@]}" --y "${ys[@]}" --fixed-from results/prh_cross.csv \
     --out results/pruning${tag}_$3.csv --overwrite || { echo "FAILED: $3"; fail=1; }
 }
 cross "qwen3-*" "dinov3-*" cross_llm

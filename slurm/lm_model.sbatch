@@ -18,7 +18,7 @@ model=$1
 methods=${2:-"none"}
 tasks=${TASKS:-hellaswag}
 fail=0
-run() { echo "=== $model $*"; python eval_lm.py --model "$model" "$@" || { echo "FAILED: $model $*"; fail=1; }; }
+run() { echo "=== $model $*"; python scripts/eval_lm.py --model "$model" "$@" || { echo "FAILED: $model $*"; fail=1; }; }
 for method in $methods; do
   case $method in
     none|zero|ch-zero) run --method $method --tasks $tasks; continue ;;   # dense / 100% endpoints: one config

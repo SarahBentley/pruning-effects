@@ -1,9 +1,9 @@
 """Recovering alignment after pruning: continue pretraining a pruned (or dense) Qwen3 on FineWeb-Edu with the sparsity
 mask held fixed, and track alignment / perplexity / HellaSwag as training proceeds.
 
-    python recover.py --model qwen3-1.7b --method wanda-c4 --match qwen3-0.6b   # pruned 1.7B, 0.6B's parameter count
-    python recover.py --model qwen3-0.6b                                         # dense control, same data
-    python recover.py --model qwen3-1.7b --method wanda-c4 --match qwen3-0.6b --tokens 50e6 --eval-at 20e6,50e6 --resume
+    python scripts/recover.py --model qwen3-1.7b --method wanda-c4 --match qwen3-0.6b   # pruned 1.7B, 0.6B's parameter count
+    python scripts/recover.py --model qwen3-0.6b                                         # dense control, same data
+    python scripts/recover.py --model qwen3-1.7b --method wanda-c4 --match qwen3-0.6b --tokens 50e6 --eval-at 20e6,50e6 --resume
 
 Pruning: as in extract.py (prune.py, Wanda-C4 calibration). --match M sets the sparsity so that the pruned model has
 M's parameter count (all parameters except lm_head, minus pruned weights; results/param_counts.csv), as in the
