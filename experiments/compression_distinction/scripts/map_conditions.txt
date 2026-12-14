@@ -1,0 +1,4 @@
+dense
+wanda_s50 --method wanda --sparsity 0.5
+wanda_s75 --method wanda --sparsity 0.75
+wanda_s90 --method wanda --sparsity 0.9

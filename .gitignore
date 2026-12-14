@@ -1,0 +1,7 @@
+# Large local files: downloaded data, checkpoints, environments, job logs
+data/
+ckpts/
+.venv/
+slurm-logs/
+__pycache__/
+*.py[cod]

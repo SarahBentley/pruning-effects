@@ -1,0 +1,5 @@
+--method none
+--method wanda --sparsity 0.75
+--method wanda --sparsity 0.9
+--method ch-magnitude --sparsity 0.75
+--method ch-magnitude --sparsity 0.9
