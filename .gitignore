@@ -5,3 +5,4 @@ ckpts/
 slurm-logs/
 __pycache__/
 *.py[cod]
+/logs/

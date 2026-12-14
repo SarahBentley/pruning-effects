@@ -35,6 +35,19 @@ Each experiment folder is self-contained: it has its own environment, its saved 
 script that either rebuilds its figures from those results or reruns the experiments. Run each from
 inside its folder; the folder READMEs have the details.
 
+## Reproducing everything
+
+```bash
+./run_all.sh                            # rebuild every figure from the saved results (CPU, ~5 min)
+./run_all.sh experiments [sbatch args]  # rerun all three experiments on Slurm, then rebuild the figures
+```
+
+Both modes call each experiment folder's own script, so first set up each folder's environment as
+described below. `experiments` also checks each folder's one-time setup (data, storage paths,
+access) and stops with a list of anything missing. It runs the three experiments in parallel, takes
+several days, and waits for its Slurm jobs, so start it inside `tmux` or `screen`. Logs go to
+`logs/`.
+
 ## Experiments
 
 ### Compression and distinction
