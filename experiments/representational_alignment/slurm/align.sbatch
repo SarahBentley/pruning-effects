@@ -12,4 +12,4 @@
 module load miniforge
 conda activate pruning-rep
 cd "$SLURM_SUBMIT_DIR"
-python align.py "$@"
+python scripts/align.py "$@"

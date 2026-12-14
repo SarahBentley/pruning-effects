@@ -14,4 +14,4 @@ module load miniforge
 conda activate pruning-rep
 export HF_HOME=${HF_HOME:-$HOME/orcd/pool/hf}
 cd "$SLURM_SUBMIT_DIR"
-python prepare_fineweb.py "$@"
+python scripts/prepare_fineweb.py "$@"

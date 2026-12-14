@@ -1,6 +1,6 @@
 """Load a model, prune it, and cache layerwise features on the WIT image-caption pairs.
 
-    python extract.py --model qwen3-0.6b --method wanda-c4 --sparsity 0.5
+    python scripts/extract.py --model qwen3-0.6b --method wanda-c4 --sparsity 0.5
     -> features/qwen3-0.6b/wanda_s0.50_seed0.pt
 """
 import argparse

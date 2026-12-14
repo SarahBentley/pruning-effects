@@ -1,6 +1,6 @@
 """Alignment vs. HellaSwag accuracy for pruned Qwen3, one panel per model size, coloured by pruning method.
 
-    python plot_hs_alignment.py [--metric mutual_knn|cka]
+    python scripts/plot_hs_alignment.py [--metric mutual_knn|cka]
 
 x: HellaSwag zero-shot accuracy (acc_norm, full validation set; higher = better); dotted line = chance (0.25).
 y: alignment with dense DINOv3 ViT-7B at the fixed layers, eval set 0.

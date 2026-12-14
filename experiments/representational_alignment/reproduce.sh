@@ -21,16 +21,16 @@ step() { printf '\n=== %s\n' "$*"; }
 
 figures() {
   step "PRH replication figures (results/reports/prh_replication.md)"
-  for m in mutual_knn cka; do $PY plot_prh.py --metric $m; done
-  $PY plot_prh_vit7b.py > /dev/null
+  for m in mutual_knn cka; do $PY scripts/plot_prh.py --metric $m; done
+  $PY scripts/plot_prh_vit7b.py > /dev/null
   step "Pruning-effects figures (results/reports/pruning_effects.md)"
   for m in mutual_knn cka; do
-    $PY plot_pruning_sizes.py --metric $m > /dev/null   # sparsity grids, Pareto frontiers, collapse table
-    $PY plot_dualaxis.py --metric $m                    # alignment and performance vs. sparsity
-    $PY plot_hs_alignment.py --metric $m                # alignment vs. HellaSwag accuracy (Qwen3)
-    $PY plot_acc_alignment.py --metric $m               # alignment vs. ImageNet accuracy (DINOv3)
-    $PY plot_coco.py --metric $m                        # COCO-5k robustness (headline pair)
-    $PY plot_recover.py --metric $m                     # recovery by continued pretraining
+    $PY scripts/plot_pruning_sizes.py --metric $m > /dev/null   # sparsity grids, Pareto frontiers, collapse table
+    $PY scripts/plot_dualaxis.py --metric $m                    # alignment and performance vs. sparsity
+    $PY scripts/plot_hs_alignment.py --metric $m                # alignment vs. HellaSwag accuracy (Qwen3)
+    $PY scripts/plot_acc_alignment.py --metric $m               # alignment vs. ImageNet accuracy (DINOv3)
+    $PY scripts/plot_coco.py --metric $m                        # COCO-5k robustness (headline pair)
+    $PY scripts/plot_recover.py --metric $m                     # recovery by continued pretraining
   done
   step "done: figures/ (png + pdf); derived tables in results/"
 }
@@ -56,7 +56,7 @@ launch() {
 experiments() {
   mkdir -p logs results
   step "parameter counts (meta device, no weights)"
-  $PY param_counts.py
+  $PY scripts/param_counts.py
   step "1/5 PRH replication: dense features, alignment, dense ImageNet (slurm/prh.sh)"
   launch bash slurm/prh.sh "$@"
   step "2/5 pruning sweep: features, ImageNet, alignment, HellaSwag (slurm/manage.py, checked every 20 min)"

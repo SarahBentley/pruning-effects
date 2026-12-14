@@ -1,6 +1,6 @@
 """Tokenize the start of FineWeb-Edu (sample-10BT, shards in order) with the Qwen3 tokenizer, for recover.py.
 
-    python prepare_fineweb.py [--tokens 100_000_000] [--out data/fineweb_edu_qwen3.u32]
+    python scripts/prepare_fineweb.py [--tokens 100_000_000] [--out data/fineweb_edu_qwen3.u32]
 
 Shards 000_00000, 001_00000, ... are read in order until --tokens is reached, so a longer stream starts with exactly
 the same tokens as a shorter one (runs trained on the short stream can --resume on the long one). Documents are read in file order, each followed by the EOS token, and concatenated into one uint32 token stream

@@ -1,6 +1,6 @@
 """PRH-replication figure: alignment of each dense Qwen3 to the largest DINOv3 (ViT-7B) vs. LM performance (1 - bpb).
 
-    python plot_prh_vit7b.py [--vit dinov3-vit7b16]
+    python scripts/plot_prh_vit7b.py [--vit dinov3-vit7b16]
     -> figures/prh_vs_vit7b.{png,pdf}   panels: mutual k-NN (k=10) | linear CKA; max over layer pairs
 Points: eval set 0 (the values in the PRH-replication tables). Error bars: sd over eval sets 0-2 (n = 3).
 x: 1 - WikiText-2 bits-per-byte (PRH-replication protocol).

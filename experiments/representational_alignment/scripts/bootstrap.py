@@ -1,7 +1,7 @@
 """Paired item-bootstrap of cross-modal alignment at the fixed (dense-best) layers.
 
-    python bootstrap.py --features features --family llm      # pruned + dense Qwen3 vs. dense ViT-7B, eval set 0
-    python bootstrap.py --features features_set1 --family vit # pruned + dense DINOv3 vs. dense Qwen3-14B, eval set 1
+    python scripts/bootstrap.py --features features --family llm      # pruned + dense Qwen3 vs. dense ViT-7B, eval set 0
+    python scripts/bootstrap.py --features features_set1 --family vit # pruned + dense DINOv3 vs. dense Qwen3-14B, eval set 1
 
 For every feature file of the family in --features (dense `none` and every pruned config except `zero`), the score
 against the dense partner (--partner, default the headline model of the other family) is recomputed on B bootstrap

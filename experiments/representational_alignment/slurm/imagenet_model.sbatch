@@ -22,7 +22,7 @@ cd "$SLURM_SUBMIT_DIR"
 model=$1
 methods=${2:-"none magnitude wanda-in random"}
 fail=0
-run() { echo "=== $model $*"; python eval_imagenet.py --model "$model" "$@" || { echo "FAILED: $model $*"; fail=1; }; }
+run() { echo "=== $model $*"; python scripts/eval_imagenet.py --model "$model" "$@" || { echo "FAILED: $model $*"; fail=1; }; }
 for method in $methods; do
   case $method in
     none|zero|ch-zero) run --method $method; continue ;;           # 100% endpoints: one config

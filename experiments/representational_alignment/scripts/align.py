@@ -1,6 +1,6 @@
 """Score alignment between cached feature files (max over layer pairs, as in Huh et al.); appends rows to a CSV.
 
-    python align.py --x features/qwen3-0.6b/*.pt --y features/dinov3-vitb16/none_s0.00_seed0.pt
+    python scripts/align.py --x features/qwen3-0.6b/*.pt --y features/dinov3-vitb16/none_s0.00_seed0.pt
 """
 import argparse
 import os
